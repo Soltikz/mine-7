@@ -141,11 +141,14 @@ export function boom(): void {
     o.frequency.setValueAtTime(60, t); o.frequency.exponentialRampToValueAtTime(30, t + 1.2);
     o.connect(env(t, 0.5, 0.01, 1.3)); o.start(t); o.stop(t + 1.5);
 }
-/** Accord solennel (ré mineur, comme des cuivres lointains) pour le titre : trois notes en dents de scie adoucies. */
-export function chord(dur = 4): void {
+/** Accord solennel (ré mineur, comme des cuivres lointains) pour le titre : notes en dents de scie adoucies.
+    « notes » permet un autre accord (ré majeur, plus glorieux, pour la fin du héros). */
+export const MINOR = [146.8, 174.6, 220.0, 293.7];
+export const MAJOR = [146.8, 185.0, 220.0, 293.7];
+export function chord(dur = 4, notes = MINOR): void {
     if (!ctx) return;
     const t = now();
-    for (const f of [146.8, 174.6, 220.0, 293.7]) {
+    for (const f of notes) {
         for (const det of [-3, 3]) {
             const o = ctx.createOscillator();
             o.type = "sawtooth"; o.frequency.value = f; o.detune.value = det;
@@ -256,4 +259,61 @@ export function siren(dur = 3): void {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(filter("lowpass", 1400, 0.7)).connect(g).connect(master!);
     o.start(t); o.stop(t + dur + 0.05);
+}
+
+/* ---------- sons des cinématiques de fin ---------- */
+/** Grésillement d'un vieux poste de radio : bruit filtré en passe-bande qui ondule, pendant « dur » secondes. */
+export function radio(dur = 3): void {
+    if (!ctx) return;
+    const t = now();
+    const c = noise(t, true);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.09, t + 0.3);
+    g.gain.setValueAtTime(0.09, t + dur - 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    c.connect(filter("bandpass", 1800, 0.6)).connect(g).connect(master!);
+    c.stop(t + dur + 0.1);
+}
+/** Signal de Spoutnik : des « bip » secs et réguliers (note pure aiguë hachée), « n » fois. */
+export function sputnik(n = 8): void {
+    if (!ctx) return;
+    const t = now();
+    for (let i = 0; i < n; i++) {
+        const at = t + i * 0.62;
+        const o = ctx.createOscillator();
+        o.type = "square"; o.frequency.value = 880;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.linearRampToValueAtTime(0.05, at + 0.01);
+        g.gain.setValueAtTime(0.05, at + 0.28);
+        g.gain.linearRampToValueAtTime(0.0001, at + 0.3);
+        o.connect(filter("lowpass", 2400, 0.7)).connect(g).connect(master!);
+        o.start(at); o.stop(at + 0.32);
+    }
+}
+/** Porte de fer qu'on claque : choc grave (note qui chute) et cliquetis métallique bref. */
+export function doorSlam(): void {
+    if (!ctx) return;
+    const t = now();
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.5);
+    o.connect(env(t, 0.6, 0.005, 0.7)); o.start(t); o.stop(t + 0.8);
+    const c = noise(t);
+    c.connect(filter("bandpass", 2600, 5)).connect(env(t, 0.18, 0.002, 0.35));
+    c.stop(t + 0.5);
+}
+/** Verre qui se brise : un craquement aigu puis des éclats qui tintent en retombant. */
+export function glassBreak(): void {
+    if (!ctx) return;
+    const t = now();
+    const c = noise(t);
+    c.connect(filter("highpass", 3000, 0.7)).connect(env(t, 0.3, 0.002, 0.25));
+    c.stop(t + 0.4);
+    for (let i = 0; i < 9; i++) {
+        const at = t + 0.05 + Math.random() * 0.5;
+        const o = ctx.createOscillator();
+        o.type = "sine"; o.frequency.value = 2500 + Math.random() * 3500;
+        o.connect(env(at, 0.05, 0.001, 0.12 + Math.random() * 0.15)); o.start(at); o.stop(at + 0.35);
+    }
 }

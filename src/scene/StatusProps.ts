@@ -44,7 +44,8 @@ const photoMat = new StandardMaterial("photoMat", scene);
 photoMat.emissiveTexture = photoTex;
 photoMat.diffuseColor = new Color3(0, 0, 0);
 photoMat.specularColor = new Color3(0, 0, 0);
-const frame = new TransformNode("photoFrame", scene);
+/** Cadre de la photo (exporté : il tombe et se brise dans la fin « Goulag »). */
+export const frame = new TransformNode("photoFrame", scene);
 frame.parent = deskRoot;
 frame.position.set(1.1, 1.06, -0.12);     // assez en avant : plus loin, le cadre rentrait dans la paroi rocheuse
 frame.rotation.x = -0.18;                      // cadre posé, légèrement incliné vers l'arrière
@@ -55,6 +56,32 @@ pic.position.set(0, 0.22, 0.017);
 pic.rotation.y = Math.PI;                      // le plan regarde vers le joueur (devant le bureau)
 box("frameFoot", 0.05, 0.3, 0.03, woodDarkMat, 0, 0.14, -0.1, frame).rotation.x = 0.5;
 let cracked = false;
+/** Forcer la photo fissurée (true) ou intacte (false) pendant une fin ; null = elle suit l'état de la famille. */
+let photoOverride: boolean | null = null;
+export function setPhotoOverride(v: boolean | null): void { photoOverride = v; }
+
+/* ---------- médaille de Héros du Travail socialiste (fin « le Parti vous adore ») ---------- */
+/* Une étoile d'or posée à plat sur le bureau, à côté de la photo, avec son ruban rouge.
+   L'étoile est un disque à 10 sommets dont un sur deux est rapproché du centre. */
+export const medal = new TransformNode("medal", scene);
+medal.parent = deskRoot;
+medal.position.set(0.72, 1.075, 0.02);
+{
+    const gold = mat("medalGold", "#e8b830", { spec: 0.9, emissive: new Color3(0.45, 0.32, 0.05) });
+    const star = MeshBuilder.CreateDisc("medalStar", { radius: 0.09, tessellation: 10, updatable: true }, scene);
+    const pos = star.getVerticesData("position")!;
+    for (let i = 1; i < pos.length / 3; i++) {           // le sommet 0 est le centre du disque
+        const k = (i - 1) % 2 === 0 ? 1 : 0.42;
+        pos[i * 3] *= k; pos[i * 3 + 1] *= k;
+    }
+    star.updateVerticesData("position", pos);
+    star.material = gold; star.parent = medal;
+    star.rotation.x = Math.PI / 2; star.rotation.y = Math.PI / 2;   // à plat, une pointe vers le haut de la photo
+    star.position.y = 0.012;
+    box("medalRibbon", 0.07, 0.01, 0.1, mat("medalRibbon", "#b3261e", {}), 0, 0.006, -0.13, medal);
+    box("medalBar", 0.08, 0.012, 0.025, gold, 0, 0.01, -0.075, medal);
+}
+medal.setEnabled(false);
 
 /* ---------- lampe rouge du Parti ---------- */
 const lampRoot = new TransformNode("partyLamp", scene);
@@ -88,7 +115,7 @@ export function updateStatusProps(t: number): void {
     const fam = (state.familyHealth + state.familyMorale) / 200;
     const k = 0.4 + 0.6 * Math.max(0, Math.min(1, fam));
     photoTex.level = 0.75 * k;
-    const danger = state.familyHealth < 30;
+    const danger = photoOverride ?? state.familyHealth < 30;
     if (danger !== cracked) { cracked = danger; drawPhoto(cracked); }
     // lampe : éteinte à 0 de suspicion, pleine à 100 ; elle clignote au-delà de 60
     const s = alarm ? 1 : state.stateSuspicion / 100;

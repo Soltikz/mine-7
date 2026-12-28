@@ -192,6 +192,10 @@ window.addEventListener("blur", () => keys.clear());
 let fwdSign = 0;
 let loadedHere = false;     // le chargement à l'extracteur n'a lieu qu'une fois par arrêt
 
+/** Fins : le convoi est remis à quai, à l'arrêt, porte fermée (où qu'il soit au moment de la fin). */
+export function cineDock(): void { hx = HEAD_LOAD; v = 0; st = "IDLE_LOADING"; timer = 0; doorOpen = 0; doorTarget = 0; leverA = 0; setAlert(false); }
+/** Fin « l'opposition » : le convoi, remis à quai, part une dernière fois avec le mineur assis dedans. */
+export function cineDepart(): void { hx = HEAD_LOAD; v = 0; st = "LEVER_PULLED"; timer = 0; setAlert(true); }
 bus.on("TRIGGER_DISPATCH", () => { if (st === "IDLE_LOADING") { st = "LEVER_PULLED"; timer = 0; setAlert(true); } });
 bus.on("TRIGGER_FETCH", () => { if (st === "IDLE_LOADING") { st = "FETCHING"; v = 0; } });
 bus.on("RESET", () => { st = "IDLE_LOADING"; hx = HEAD_LOAD; doorOpen = 0; doorTarget = 0; leverA = 0; v = 0; setAlert(false); });

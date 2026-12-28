@@ -1,37 +1,387 @@
+import { Vector3 } from "@babylonjs/core";
 import { bus } from "../core/EventBus.ts";
 import { resetGame, state, type EndingId } from "../core/GameState.ts";
+import { camera } from "../scene/MineScene.ts";
+import { RAIL_Z, trackZ, X_DOOR } from "../scene/EnvironmentBuilder.ts";
+import { cartState, cartX, cineDepart, cineDock, seatPose, updateCart } from "../scene/CartController.ts";
+import { cineSit, cineStand } from "../scene/Character.ts";
+import { frame as photoFrame, medal, setAlarm, setPhotoOverride, updateStatusProps } from "../scene/StatusProps.ts";
+import { macha, micha, nadia, placeFigure, placeGuard, placeInspector, posterPoint, seriozha, setFlag, setTarp, updateStoryProps, type Figure } from "../scene/StoryProps.ts";
+import { setAlert, setPower, updateLights } from "../scene/LightingFX.ts";
+import { updateModels } from "../scene/Models.ts";
+import { closeModal } from "./LetterModal.ts";
+import { closeBook } from "./UpgradeModal.ts";
+import * as snd from "./IntroSound.ts";
+import { ESCAPE, GOULAG, HERO, RESTART, SKIP, TITLES } from "./EndingTexts.ts";
 
-/* Écran de fin (provisoire : ces cartes seront remplacées par de courtes cinématiques, écrites plus tard).
-   Les trois fins, chacune avec ses variantes, toutes liées à la famille :
-   1. le Parti vous décore ; 2. l'opposition vous fait passer à l'Ouest ; 3. le Goulag. */
-const box = document.getElementById("ending")!;
-const TEXTS: Record<EndingId, [string, string]> = {
-    hero: ["Héros du Travail socialiste",
-        "4 octobre 1957. La radio annonce que le premier satellite artificiel tourne autour de la Terre. Le même jour, devant toute la brigade, on vous épingle l'étoile d'or. Nadia pleure de fierté au premier rang ; Micha ne vous lâche plus la main."],
-    hero_bitter: ["Une étoile sur un bureau vide",
-        "4 octobre 1957. Le Parti vous décore de l'étoile d'or de Héros du Travail socialiste. Personne de votre famille n'est venu. Le soir, vous posez la médaille sur le bureau, à côté d'une photo fissurée."],
-    escape: ["De l'autre côté",
-        "Dans la nuit, un camion bâché traverse la forêt avec Nadia, Macha et Micha serrés contre vous. Les papiers du réseau tiennent jusqu'à la frontière. Derrière vous, l'Oural s'efface dans la neige."],
-    escape_alone: ["Destinataire inconnu",
-        "Vous êtes passé à l'Ouest, seul. Chaque mois, vous écrivez à Nadia. Chaque mois, la lettre revient avec le même tampon : « Destinataire inconnu »."],
-    goulag: ["Le retour au camp",
-        "Votre dossier est devenu trop lourd. Un camion gris vous attend à l'aube devant le puits. Six ans après votre libération, vous retrouvez les barbelés. Votre famille ne recevra plus de nouvelles."],
-    goulag_plan: ["Saboteur du Plan",
-        "Le Plan n'a pas été rempli. Pour le Parti, un retard est une faute, et plusieurs retards sont un sabotage. Le procès dure dix minutes. Nadia apprend la sentence par le journal."],
-    goulag_family: ["Dénoncé par les siens",
-        "Micha a tout raconté à son maître d'école : vos silences, vos doutes, votre colère contre le Plan. Le Comité n'a eu qu'à venir vous chercher. Nadia n'a pas ouvert la porte."],
-    goulag_mourning: ["La maison froide",
-        "Le télégramme est arrivé trop tard. Vous avez quitté la mine sans autorisation pour l'enterrement. Au retour, deux hommes du Comité vous attendaient. Il ne reste plus personne pour vous écrire."],
-    goulag_caught: ["La planque",
-        "L'inspecteur a écarté les planches. Il n'a rien dit ; il a simplement noté votre nom. Le soir même, vous étiez dans le même camion que l'homme que vous aviez caché."],
+/* Cinématiques de fin (25 à 30 s chacune), sur le même principe que l'intro (Intro.ts) :
+   la caméra suit une suite de plans filmés dans la vraie mine, pendant que des calques HTML affichent les textes
+   (EndingTexts.ts) et que IntroSound.ts joue les sons. Ce qui se passe hors de la mine (la cérémonie, la frontière,
+   le camp) est raconté en texte tapé à la machine sur fond noir.
+   Les trois fins, et leurs variantes :
+   1. le Parti vous adore (hero / hero_bitter) : Spoutnik à la radio, le convoi pavoisé, l'affiche 8 sur 8, la médaille ;
+   2. l'opposition (escape / escape_alone) : de nuit, Sérioja sort de la planque (suivi de la famille, ou le mineur emporte
+      seulement la photo) ; l'alarme sonne, le convoi file vers la porte et l'inspecteur arrive trop tard ;
+   3. le Goulag (5 variantes) : alarme, deux hommes du Comité, la porte qui claque, la photo qui tombe et se brise.
+   À la fin : le titre, un résumé de la partie et « Recommencer ». Échap ou « Passer » mènent directement au titre. */
+
+type Cam = { pos: Vector3; tgt: Vector3 };
+/** Un plan : de « start » à « start + dur » secondes ; pose(k, u) donne la caméra (k : avancement adouci 0→1, u : secondes depuis le début du plan).
+    fadeIn : le plan sort du noir en fondu ; hold : l'écran reste noir (plan « invisible » derrière un texte tapé). */
+interface Shot { start: number; dur: number; pose: (k: number, u: number) => Cam; fadeIn?: boolean; hold?: boolean }
+interface Cue { at: number; run: () => void; done?: boolean }
+
+const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
+const lerp = (a: Vector3, b: Vector3, k: number) => Vector3.Lerp(a, b, k);
+/** Interpolation douce (accélère puis ralentit). */
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+let phase: "off" | "play" | "title" = "off";
+let id: EndingId = "hero";
+let time = 0, end = 30;
+let shots: Shot[] = [], cues: Cue[] = [];
+let prevShot = -1;
+let power = 1;                 // lumière de la mine (la fin « opposition » l'éteint peu à peu)
+let cartRun = false;           // le convoi roule (départ de la fin « opposition »)
+let miner: ((u: number) => void) | null = null;          // pose du mineur à chaque image
+let actors: ((t: number) => void) | null = null;         // agents du Comité (fin « Goulag »)
+let fall = -1;                 // chute du cadre photo (secondes depuis son début, -1 = pas de chute)
+
+/* ---------- calques HTML ---------- */
+const root = document.createElement("div");
+root.id = "endcine";
+root.hidden = true;
+root.innerHTML = `
+  <div class="e-bar top"></div><div class="e-bar bottom"></div>
+  <div class="e-black"></div>
+  <div class="e-type"></div>
+  <div class="e-letter paper"><h2></h2><div class="from"></div><p></p><div class="e-stamp"></div></div>
+  <div class="e-caption"></div>
+  <div class="e-title"><h1></h1><p class="stats"></p><button class="e-restart"></button></div>
+  <button class="e-skip"></button>`;
+document.body.appendChild(root);
+const $ = <E extends HTMLElement>(s: string) => root.querySelector(s) as E;
+const black = $(".e-black"), typeEl = $(".e-type"), letter = $(".e-letter"), caption = $(".e-caption"), title = $(".e-title");
+const stampEl = $(".e-stamp");
+const skipBtn = $<HTMLButtonElement>(".e-skip"), restartBtn = $<HTMLButtonElement>(".e-restart");
+skipBtn.textContent = SKIP;
+restartBtn.textContent = RESTART;
+
+/** Affiche (ou cache) un calque avec un fondu CSS. */
+const show = (el: HTMLElement, on: boolean) => el.classList.toggle("on", on);
+/** Écran noir : fondu vers le noir (on = true) ou retour de l'image (on = false) en « sec » secondes. */
+function toBlack(on: boolean, sec = 1): void {
+    black.style.transition = `opacity ${sec}s`;
+    black.style.opacity = on ? "1" : "0";
+}
+/** Coupure entre deux plans : noir instantané puis retour de l'image en fondu. */
+function dip(): void {
+    black.style.transition = "none"; black.style.opacity = "1";
+    void black.offsetWidth;
+    toBlack(false, 0.7);
+}
+/** Légende en bas de l'écran (texte vide = on la cache). */
+function say(text: string): void {
+    if (text) caption.textContent = text;
+    show(caption, !!text);
+}
+/** Texte tapé à la machine (une lettre toutes les 45 ms, avec le bruit de frappe). */
+function typeLine(text: string): void {
+    typeEl.classList.remove("out");
+    const line = document.createElement("div");
+    typeEl.appendChild(line);
+    let i = 0;
+    const tid = setInterval(() => {
+        if (phase !== "play") { clearInterval(tid); return; }
+        line.textContent = text.slice(0, ++i);
+        if (text[i - 1] !== " ") snd.typeClick();
+        if (i >= text.length) clearInterval(tid);
+    }, 45);
+}
+/** Efface les lignes tapées (en fondu). */
+function clearType(): void {
+    typeEl.classList.add("out");
+    setTimeout(() => { if (typeEl.classList.contains("out")) typeEl.innerHTML = ""; }, 1000);
+}
+/* ---------- repères dans la mine ---------- */
+/** Bureau : le cadre photo, et un point entre la photo et la médaille. */
+const photoAt = () => photoFrame.getAbsolutePosition().add(v(0, 0.2, 0));
+const deskAt = () => Vector3.Lerp(photoFrame.getAbsolutePosition(), medal.getAbsolutePosition(), 0.45).add(v(0, 0.08, 0));
+/** Plan rapproché du bureau : la caméra descend doucement vers la photo et la médaille. */
+const deskShot = (k: number): Cam => {
+    const t = deskAt();
+    return { tgt: t, pos: t.add(lerp(v(-0.35, 0.85, 1.35), v(-0.15, 0.55, 0.85), k)) };
 };
+/** La planque (voir StoryProps.ts) : Sérioja et la famille en sortent dans la fin « l'opposition ». */
+const HIDE = { x: -5.4, z: -2.45 };
+/** Où se tient le mineur dans la fin « Goulag » (devant le bureau, face à la porte). */
+const M = { x: 0.1, z: -1.5 };
+/** Trajets des deux agents du Comité : de la porte jusque devant le mineur (WALK secondes). */
+const INSP = { from: v(2.8, 0, 0.1), to: v(1.65, 0, -1.6) };
+const GUARD = { from: v(3.2, 0, 0.7), to: v(1.9, 0, -0.8) };
+const WALK = 6;
 
-bus.on("ENDING", (id) => {
-    const [t, p] = TEXTS[id as EndingId];
-    const min = Math.round(state.playTime / 60);
-    box.hidden = false;
-    box.innerHTML = `<div class="paper"><h2></h2><p></p><p><i>${min} min de jeu · ${state.totalDelivered} unités livrées · ${state.plansOk} Plan(s) rempli(s)</i></p><button class="endbtn">Recommencer</button></div>`;
-    box.querySelector("h2")!.textContent = t;
-    box.querySelector("p")!.textContent = p;
-    (box.querySelector(".endbtn") as HTMLElement).onclick = () => { box.hidden = true; resetGame(); };
+/* ---------- les trois fins ---------- */
+function buildHero(bitter: boolean): void {
+    end = 31;
+    medal.setEnabled(true);
+    setPhotoOverride(bitter);              // variante amère : la photo est fissurée
+    setFlag(true);
+    const head = cartX();
+    // le mineur se tient fier à côté du premier wagon, côté quai
+    miner = () => cineStand(head - 0.3, RAIL_Z - 1.7, head - 0.3, RAIL_Z);
+    shots = [
+        { start: 0, dur: 11, pose: () => ({ pos: v(head - 6, 2.0, RAIL_Z - 2.4), tgt: v(head - 1.5, 1.3, RAIL_Z) }) },
+        // travelling le long du convoi pavoisé, jusqu'au drapeau
+        { start: 11, dur: 6, fadeIn: true, pose: (k) => ({ pos: lerp(v(head - 7.5, 2.0, RAIL_Z - 2.6), v(head - 2.2, 2.6, RAIL_Z - 3.0), k), tgt: lerp(v(head - 3.5, 1.2, RAIL_Z), v(head, 2.0, RAIL_Z), k) }) },
+        // l'affiche du Plan : 8 sur 8
+        { start: 17, dur: 5, pose: (k) => { const p = posterPoint(); return { tgt: p, pos: p.add(lerp(v(0.7, -0.4, 2.7), v(0.15, -0.15, 1.8), k)) }; } },
+        // la médaille à côté de la photo
+        { start: 22, dur: 9, pose: (k) => deskShot(k) },
+    ];
+    cues = [
+        { at: 0.2, run: () => snd.radio(10.5) },
+        { at: 0.8, run: () => typeLine(HERO.radio[0]) },
+        { at: 2.2, run: () => typeLine(HERO.radio[1]) },
+        { at: 5.8, run: () => snd.sputnik(8) },
+        { at: 10.3, run: () => clearType() },
+        { at: 11.8, run: () => say(HERO.convoy) },
+        { at: 16.6, run: () => say("") },
+        { at: 17.6, run: () => say(HERO.poster) },
+        { at: 21.6, run: () => say("") },
+        { at: 22.5, run: () => snd.chord(7, bitter ? snd.MINOR : snd.MAJOR) },
+        { at: 23, run: () => say(bitter ? HERO.deskBitter : HERO.desk) },
+        { at: 30, run: () => say("") },
+    ];
+}
+
+function buildEscape(alone: boolean): void {
+    // seul, un plan de plus (le mineur prend la photo sur le bureau) : tout le reste est décalé de « d » secondes
+    const d = alone ? 1 : 0;
+    const C = 10 + d, D = C + 4.5, B = D + 6;                // début des plans « alarme », « départ », puis le noir
+    end = B + 11.5;
+    power = 0.35;                                            // c'est la nuit : la mine est presque éteinte
+    state.hideoutOpen = false; state.hidFugitive = false;
+    const head = cartX(), wz = trackZ(head);                 // premier wagon de minerai (celui de la bâche)
+    const out = v(HIDE.x, 0, HIDE.z + 0.5);                  // sortie de la planque
+    const atWagon = (dx: number) => v(head + dx, 0, wz - 0.8);
+    // un personnage qui marche de « a » à « b » entre les instants t0 et t1 (secondes), caché avant et (si gone) après
+    const walk = (f: Figure, a: Vector3, b: Vector3, t0: number, t1: number, gone: boolean, look?: Vector3) => (t: number) => {
+        if (t < t0 || (gone && t >= t1)) { placeFigure(f, false); return; }
+        const k = Math.min(1, (t - t0) / (t1 - t0)), p = lerp(a, b, k);
+        const l = k < 1 || !look ? b.subtract(a) : look.subtract(p);
+        placeFigure(f, true, p.x, p.z, Math.atan2(l.x, l.z), k < 1 ? t : 0);
+    };
+    const minerAt = v(head + 2.3, 0, wz - 1.7);              // le mineur attend sur le quai, près du wagon passager
+    const seri = [walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)];
+    const fam: ((t: number) => void)[] = [];
+    if (!alone) {
+        // Nadia, puis Macha, puis Micha sortent de la planque et montent dans le wagon ; Sérioja tire la bâche
+        fam.push(walk(nadia, out, atWagon(-0.3), 5.5, 7.6, true), walk(macha, out, atWagon(0.2), 6.2, 8.2, true), walk(micha, out, atWagon(0.5), 6.9, 8.8, true));
+        seri[0] = (t) => t < 8.6 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)(t)
+            : walk(seriozha, v(head + 0.1, 0, wz - 2.1), atWagon(0.9), 8.6, 9.6, true)(t);
+    } else {
+        // seul : Sérioja va se cacher dans le wagon pendant que le mineur prend la photo
+        seri[0] = (t) => t < 6.5 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)(t) : placeFigure(seriozha, false);
+    }
+    // l'inspecteur accourt du fond de la galerie et longe le quai jusqu'à la porte… trop tard
+    const RUN0 = -19, RUN1 = 0.4;
+    const runner = (t: number) => {
+        if (t < C) { placeInspector(false); return; }
+        const k = Math.min(1, (t - C) / (B - 0.3 - C));
+        const x = RUN0 + (RUN1 - RUN0) * k, z = trackZ(x) - 1.45;
+        placeInspector(true, x, z, k < 1 ? Math.PI / 2 : Math.PI / 2 + 0.15, k < 1 ? t * 1.6 : 0);
+    };
+    actors = (t) => { for (const a of [...seri, ...fam]) a(t); runner(t); setTarp(!alone && t >= 9.4); };
+    // le mineur : sur le quai (ou, seul, au bureau), puis assis dans le wagon passager dès l'alarme
+    const photo = photoFrame.getAbsolutePosition();
+    miner = () => {
+        if (time >= C) { cineSit(true); return; }
+        if (alone && time >= 6.5) {
+            const k = Math.min(1, (time - 6.7) / 2.2), from = v(photo.x + 1.4, 0, -1.0), to = v(photo.x + 0.45, 0, -2.05);
+            const p = lerp(from, to, Math.max(0, k));
+            cineStand(p.x, p.z, k < 1 ? to.x : photo.x, k < 1 ? to.z : photo.z, k > 0 && k < 1);
+            return;
+        }
+        cineStand(minerAt.x, minerAt.z, HIDE.x, HIDE.z);
+    };
+    const seat = () => { const s = seatPose(); return v(Math.min(s.x, X_DOOR + 1.5), 1.2, s.z); };
+    shots = [
+        // la nuit : la planque s'ouvre, Sérioja en sort ; le convoi attend au premier plan
+        { start: 0, dur: alone ? 6.5 : 10, fadeIn: true, pose: (k) => ({ pos: lerp(v(head - 0.6, 3.0, wz + 1.9), v(head - 0.2, 2.7, wz + 1.5), k), tgt: v(head + 0.4, 0.9, HIDE.z + 0.5) }) },
+    ];
+    if (alone) shots.push(
+        // le bureau : le mineur s'approche et emporte la photo de famille
+        { start: 6.5, dur: C - 6.5, pose: (k) => ({ pos: lerp(v(photo.x - 0.2, 2.1, -0.1), v(photo.x - 0.05, 1.9, -0.5), k), tgt: v(photo.x + 0.2, 1.1, -2.6) }) });
+    shots.push(
+        // l'alarme : au fond de la galerie, l'inspecteur accourt
+        { start: C, dur: D - C, pose: (k) => ({ pos: lerp(v(head + 1.4, 2.3, wz - 2.3), v(head + 1.0, 2.1, wz - 2.1), k), tgt: v(-12, 1.3, trackZ(-12) - 0.6) }) },
+        // la fuite : caméra fixe au-dessus de la voie, derrière le convoi ; le convoi file vers la porte, l'inspecteur arrive trop tard
+        { start: D, dur: B - D, pose: () => ({ pos: v(head - 2.6, 2.7, wz + 0.15), tgt: lerp(seat(), v(X_DOOR, 1.1, RAIL_Z), 0.6) }) },
+        { start: B, dur: end - B, hold: true, pose: () => ({ pos: v(head - 2.6, 2.7, wz + 0.15), tgt: v(X_DOOR, 1.1, RAIL_Z) }) },
+    );
+    const lines = alone ? ESCAPE.alone : ESCAPE.family;
+    cues = [
+        { at: 0, run: () => snd.windStart(0.2) },
+        { at: 0.6, run: () => { state.hideoutOpen = true; snd.creak(); } },
+        { at: 3.0, run: () => say(ESCAPE.seriozha) },
+        { at: 8.0, run: () => say("") },
+        ...(alone ? [{ at: 9.2, run: () => { photoFrame.setEnabled(false); snd.paper(); } }] : [{ at: 9.4, run: () => snd.paper() }]),
+        { at: C, run: () => { setAlarm(true); snd.siren(7); } },
+        { at: C + 0.8, run: () => say(ESCAPE.alarm) },
+        { at: D - 0.5, run: () => { cineDepart(); cartRun = true; snd.clunk(); } },
+        { at: D + 0.4, run: () => snd.rumble(5) },
+        { at: D - 0.3, run: () => say("") },
+        { at: B, run: () => { toBlack(true, 0.8); setAlarm(false); } },
+        { at: B + 0.8, run: () => { cartRun = false; placeInspector(false); } },
+        { at: B + 1.2, run: () => typeLine(lines[0]) },
+        { at: B + 3.6, run: () => typeLine(lines[1]) },
+        { at: B + 6.6, run: () => { typeLine(lines[2]); snd.chord(5, alone ? snd.MINOR : snd.MAJOR); } },
+    ];
+}
+
+function buildGoulag(): void {
+    end = 31;
+    const why = GOULAG.why[id] ?? GOULAG.why.goulag;
+    // le mineur attend devant le bureau ; après le noir, il n'est plus là (on le pose loin, hors champ)
+    miner = () => { if (time < 12) cineStand(M.x, M.z, 1.5, -1.2); else cineStand(-14, 3.6, -10, 3.6); };
+    // les deux agents entrent par la porte et viennent se planter devant le mineur
+    actors = (t) => {
+        if (t >= 12) { placeInspector(false); placeGuard(false); return; }
+        const ki = Math.min(1, t / WALK), kg = Math.min(1, t / (WALK + 0.6));
+        const pi = lerp(INSP.from, INSP.to, ki), pg = lerp(GUARD.from, GUARD.to, kg);
+        // en marche : ils regardent où ils vont ; arrêtés : ils regardent le mineur
+        const face = (p: Vector3, k: number, path: { from: Vector3; to: Vector3 }) =>
+            k < 1 ? Math.atan2(path.to.x - path.from.x, path.to.z - path.from.z) : Math.atan2(M.x - p.x, M.z - p.z);
+        placeInspector(true, pi.x, pi.z, face(pi, ki, INSP), ki < 1 ? t : 0);
+        placeGuard(true, pg.x, pg.z, face(pg, kg, GUARD), kg < 1 ? t + 0.3 : 0);
+    };
+    shots = [
+        // plan large : la lampe rouge clignote, les deux hommes entrent
+        { start: 0, dur: 7, fadeIn: true, pose: (k) => ({ pos: lerp(v(-2.8, 2.6, 2.0), v(-2.0, 2.3, 1.3), k), tgt: v(1.2, 1.3, -1.0) }) },
+        // face à face, par-dessus l'épaule du mineur
+        { start: 7, dur: 5.5, pose: (k) => ({ pos: lerp(v(M.x - 1.5, 2.05, M.z - 0.55), v(M.x - 1.15, 1.95, M.z - 0.45), k), tgt: v(1.75, 1.8, -1.2) }) },
+        // le bureau : le cadre tombe et se brise
+        { start: 13.2, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
+        { start: 18.8, dur: 12.2, hold: true, pose: () => deskShot(0) },
+    ];
+    cues = [
+        { at: 0, run: () => { setAlarm(true); setAlert(true); } },
+        { at: 0.3, run: () => snd.siren(5.5) },
+        { at: 1.0, run: () => say(GOULAG.alarm) },
+        { at: 6.2, run: () => say("") },
+        { at: 8.0, run: () => say(GOULAG.order) },
+        { at: 11.4, run: () => { say(""); toBlack(true, 0.6); setAlert(false); } },
+        { at: 12.2, run: () => snd.doorSlam() },
+        { at: 14.4, run: () => { fall = 0; snd.creak(); } },
+        { at: 18.6, run: () => toBlack(true, 0.5) },
+        { at: 19.4, run: () => typeLine(why[0]) },
+        { at: 22.4, run: () => typeLine(why[1]) },
+        { at: 26.4, run: () => { typeLine(GOULAG.last); snd.chord(4.5); } },
+    ];
+}
+
+/* ---------- déroulement ---------- */
+/** Vrai pendant une fin (cinématique ou écran final) : main.ts arrête alors le jeu. */
+export const endingActive = (): boolean => phase !== "off";
+
+bus.on("ENDING", (e) => {
+    id = e as EndingId;
+    closeBook(); closeModal();
+    phase = "play";
+    time = 0; prevShot = -1; power = 1; cartRun = false; fall = -1;
+    miner = null; actors = null;
+    for (const s of [letter, caption, title]) show(s, false);
+    typeEl.innerHTML = ""; stampEl.classList.remove("on"); stampEl.textContent = "";
+    root.hidden = false; skipBtn.hidden = false;
+    document.body.classList.add("intro");          // cache l'interface de jeu (comme pendant l'intro)
+    black.style.transition = "none"; black.style.opacity = "1";
+    // caméra libre, sans les limites d'angle et de distance du jeu
+    camera.detachControl();
+    camera.lowerBetaLimit = 0.01; camera.upperBetaLimit = Math.PI - 0.01;
+    camera.lowerRadiusLimit = 0.1; camera.upperRadiusLimit = 200;
+    // la mine est remise en ordre pour le tournage : convoi à quai, pas d'inspecteur, pas d'alarme
+    cineDock(); updateCart(0);
+    placeInspector(false); placeGuard(false); setAlarm(false); setFlag(false);
+    if (id === "hero" || id === "hero_bitter") buildHero(id === "hero_bitter");
+    else if (id === "escape" || id === "escape_alone") buildEscape(id === "escape_alone");
+    else buildGoulag();
+    for (const c of cues) c.done = false;
 });
+
+/** Écran final : titre de la fin, résumé de la partie et « Recommencer ». */
+function showTitle(): void {
+    phase = "title";
+    skipBtn.hidden = true;
+    say(""); show(letter, false); clearType();
+    toBlack(true, 1.2);
+    title.querySelector("h1")!.textContent = TITLES[id];
+    const min = Math.max(1, Math.round(state.playTime / 60));
+    title.querySelector(".stats")!.textContent = `${min} min de jeu · ${state.totalDelivered} unités livrées · ${state.plansOk} Plan(s) rempli(s) sur 8`;
+    setTimeout(() => show(title, true), 900);
+}
+/** « Passer » ou Échap : on coupe les sons et on va directement au titre. */
+function skip(): void {
+    if (phase !== "play") return;
+    snd.fadeAll(0.6);
+    showTitle();
+}
+/** « Recommencer » : on range les accessoires des fins et on retourne au menu (Intro.ts écoute RESET). */
+restartBtn.addEventListener("click", () => {
+    phase = "off";
+    root.hidden = true;
+    show(title, false);
+    medal.setEnabled(false); setFlag(false); placeGuard(false); placeInspector(false);
+    setPhotoOverride(null); setAlarm(false); setAlert(false);
+    photoFrame.rotation.x = -0.18; photoFrame.setEnabled(true);
+    for (const f of [seriozha, nadia, macha, micha]) placeFigure(f, false);
+    setTarp(false);
+    cineSit(false);
+    resetGame();
+});
+skipBtn.addEventListener("click", skip);
+// pendant une fin, les touches du jeu sont « avalées » ; Échap passe la cinématique
+window.addEventListener("keydown", (e) => {
+    if (phase === "off") return;
+    e.stopImmediatePropagation();
+    if (e.code === "Space" || e.code === "Escape") e.preventDefault();
+    if (e.code === "Escape") skip();
+});
+
+/** Appelé à chaque image par main.ts tant qu'une fin est en cours (le jeu, lui, est arrêté). */
+export function updateEnding(dt: number, t: number): void {
+    // le convoi roule ; une fois passé dans le noir derrière la porte, il ne revient pas (on l'arrête là)
+    if (cartRun && cartState() === "OFFSCREEN_UNLOADING") cartRun = false;
+    updateCart(cartRun ? dt : 0);
+    updateModels(dt, t);
+    updateStatusProps(t);
+    updateStoryProps(dt, t);
+    if (id === "hero" || id === "hero_bitter") setFlag(true, t);     // le drapeau ondule
+    setPower(power);
+    updateLights(t, dt);
+    if (phase !== "play") return;
+    time += dt;
+    for (const c of cues) if (!c.done && time >= c.at) { c.done = true; c.run(); }
+    // plan en cours ; changement de plan : coupure au noir, ou sortie du noir en fondu
+    const i = shots.findIndex(s => time >= s.start && time < s.start + s.dur);
+    const shot = shots[i === -1 ? shots.length - 1 : i];
+    if (i !== prevShot && i !== -1) {
+        if (shot.fadeIn) toBlack(false, 1.4);
+        else if (prevShot !== -1 && !shot.hold) dip();
+        prevShot = i;
+    }
+    const u = time - shot.start;
+    const cam = shot.pose(ease(Math.min(1, Math.max(0, u / shot.dur))), u);
+    camera.target.copyFrom(cam.tgt);
+    camera.setPosition(cam.pos);
+    miner?.(u);
+    actors?.(time);
+    // chute du cadre photo : il bascule en avant, face contre le bureau (0,35 s), et la vitre se brise
+    if (fall >= 0) {
+        const k = Math.min(1, fall / 0.35);
+        photoFrame.rotation.x = -0.18 + 1.72 * k * k;
+        if (fall < 0.35 && fall + dt >= 0.35) { snd.glassBreak(); setPhotoOverride(true); }
+        fall += dt;
+    }
+    if (time >= end) showTitle();
+}

@@ -18,7 +18,7 @@ import { setPower, updateLights } from "./scene/LightingFX.ts";
 import { updateHUD } from "./ui/HUD.ts";
 import { bookOpen, closeBook, openBook } from "./ui/UpgradeModal.ts";
 import { closeModal, modalMode, openLetter } from "./ui/LetterModal.ts";
-import "./ui/Ending.ts";
+import { endingActive, updateEnding } from "./ui/Ending.ts";
 import "./scene/Cave.ts";
 import "./scene/Props.ts";
 import { updateModels } from "./scene/Models.ts";
@@ -147,6 +147,8 @@ function frame(dt: number): void {
     // pendant la cinématique, le jeu est en pause : seuls la caméra de l'intro et le décor animé tournent
     // updateCart(0) : le convoi est posé sur ses rails sans avancer (sinon il resterait à l'origine puis « sauterait » en place)
     if (introActive()) { updateIntro(dt); updateCart(0); updateModels(dt, t); setPower(1); updateLights(t, dt); return; }
+    // pendant une cinématique de fin, le jeu est arrêté : Ending.ts anime la caméra, le décor et les personnages
+    if (endingActive()) { updateEnding(dt, t); return; }
     tick(dt);
     updateCart(dt);
     updateCharacter(dt);

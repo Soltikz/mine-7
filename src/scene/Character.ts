@@ -590,6 +590,15 @@ export function cineSit(on: boolean): void {
     shadowBlob.position.set(s.x, 0.5, s.z);
     play("Idle");
 }
+/** Fins : le mineur debout en (x, z), tourné vers (lookX, lookZ) ; « walking » : il marche (animation de course ralentie). */
+export function cineStand(x: number, z: number, lookX: number, lookZ: number, walking = false): void {
+    if (!cineHome) { cineHome = root.position.clone(); cineYaw = root.rotation.y; }
+    seated = false; swing = null; blendW = 0;
+    root.position.set(x, floorHeight(x, z), z);
+    root.rotation.y = yaw = Math.atan2(lookX - x, lookZ - z);
+    shadowBlob.position.set(x, root.position.y + 0.03, z);
+    play(walking ? "Run" : "Idle", walking ? 0.55 : 1);
+}
 /** Renvoie true à l'image où la pioche frappe la roche (pour le son et les éclats). */
 export function cineMine(dt: number, at: { x: number; z: number; lookX: number; lookZ: number }): boolean {
     if (!cineHome) { cineHome = root.position.clone(); cineYaw = root.rotation.y; }

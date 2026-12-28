@@ -8,7 +8,7 @@ import { X_DOOR } from "../scene/EnvironmentBuilder.ts";
 import { RAIL_Z } from "../scene/Layout.ts";
 import { clampedRadius } from "../scene/FollowCamera.ts";
 import { cineCharge, cineCollapse, cineReset, previewPlugs, ZONES, zoneOpen } from "../scene/Zones.ts";
-import { resetGame, state } from "../core/GameState.ts";
+import { end, resetGame, state, type EndingId } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
 import { INTRO_TEXTS as T } from "./IntroTexts.ts";
 import * as snd from "./IntroSound.ts";
@@ -224,7 +224,21 @@ function continueGame(): void {
 function newGame(): void {
     snd.startAudio();
     if (state.introSeen) { resetting = true; resetGame(); resetting = false; }
+    if (testEnding) { showEnding(testEnding); return; }
     play();
+}
+/* Outil de test : ouvrir le jeu avec « ?fin=hero » (ou escape, goulag_family…) à la fin de l'adresse.
+   « Nouvelle partie » lance alors directement la cinématique de cette fin, pour la régler sans jouer 30 minutes. */
+const testEnding = new URLSearchParams(location.search).get("fin") as EndingId | null;
+function showEnding(id: EndingId): void {
+    phase = "off";
+    root.hidden = true;
+    clearOverlays();
+    // une partie « type » : 30 minutes de jeu ; pour le héros, les huit Plans remplis (l'affiche montre 8 sur 8)
+    state.playTime = 1800; state.totalDelivered = 1200; state.introSeen = true;
+    if (id.startsWith("hero")) { state.plansOk = 8; state.plan.n = 7; state.plan.goal = 420; state.plan.done = 420; }
+    if (id === "goulag_caught") { state.hideoutOpen = true; state.hidFugitive = true; }
+    end(id);
 }
 function play(): void {
     phase = "play";
