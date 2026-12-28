@@ -1,0 +1,152 @@
+:root { --paper:#d8c7a0; --ink:#2a2018; --red:#b3261e; --gold:#e0b04a; --dark:rgba(16,12,10,.86); font-family: "Segoe UI", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #060504; color: #eee3cc; overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+.box { background: var(--dark); border-left: 4px solid var(--red); padding: 7px 12px; min-width: 120px; }
+.box.wide { min-width: 220px; }
+.box b { display: block; font-size: 22px; letter-spacing: 1px; margin: 2px 0 4px; font-family: Impact, "Arial Narrow Bold", sans-serif; font-weight: 400; }
+.lbl { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .7; }
+.bar { height: 6px; background: rgba(255,255,255,.12); }
+.bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+.bar.g i { background: #5fa35a; } .bar.b i { background: #5b8fcf; } .bar.r i { background: var(--red); }
+.gauges { display: grid; gap: 5px; min-width: 190px; }
+#cartbox { position: absolute; left: 12px; bottom: 12px; width: 240px; }
+#btnBook { position: absolute; right: 12px; bottom: 12px; pointer-events: auto; padding: 12px 22px; background: var(--red); color: #fff; border: 0; font: 18px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+#btnBook:hover { filter: brightness(1.2); }
+#toasts { position: absolute; right: 12px; top: 130px; display: grid; gap: 6px; justify-items: end; }
+.toast { background: var(--dark); border-right: 4px solid var(--gold); padding: 6px 12px; font-size: 14px; animation: tin .25s; }
+@keyframes tin { from { transform: translateX(30px); opacity: 0; } }
+#modal, #ending { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.55); z-index: 5; }
+#modal[hidden], #ending[hidden] { display: none; }
+.paper { background: var(--paper); color: var(--ink); width: min(560px, 92vw); max-height: 88vh; overflow: auto; padding: 26px 30px; box-shadow: 0 10px 50px #000; border: 2px solid #8a7648; font-family: Georgia, serif; position: relative; }
+.paper h2 { margin: 0 0 4px; font: 26px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #6b1d16; }
+.paper .from { font-style: italic; opacity: .7; margin-bottom: 12px; }
+.paper p { line-height: 1.55; white-space: pre-line; }
+.opts { display: grid; gap: 8px; margin-top: 16px; }
+.opts button, .row button, .endbtn { font: 15px Georgia, serif; padding: 10px 14px; text-align: left; cursor: pointer; background: #efe3c4; border: 1px solid #8a7648; color: var(--ink); }
+.opts button:hover:not(:disabled), .row button:hover:not(:disabled) { background: #fff3d2; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.eff { display: block; font-size: 12px; opacity: .7; margin-top: 3px; font-family: sans-serif; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #8a7648; }
+.row small { display: block; opacity: .7; font-family: sans-serif; }
+.row button { text-align: center; min-width: 96px; }
+.close { position: absolute; top: 8px; right: 12px; background: none; border: 0; font-size: 26px; cursor: pointer; color: #6b1d16; }
+h3 { margin: 18px 0 4px; font: 16px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #6b1d16; }
+#ending .paper { text-align: center; }
+.endbtn { text-align: center; margin-top: 16px; background: var(--red); color: #fff; border: 0; padding: 12px 26px; }
+
+#flash { position: fixed; inset: 0; background: radial-gradient(circle, #fff6d8 0%, #ffb050 55%, #ff7a20 100%); opacity: 0; pointer-events: none; z-index: 20; }
+#flash.on { animation: boom 0.9s ease-out; }
+@keyframes boom { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+
+/* ---------- cinématique d'introduction (Intro.ts) ---------- */
+/* l'interface de jeu disparaît pendant le menu et la cinématique, et revient en fondu */
+#hud, #tuto { transition: opacity .9s; }
+body.intro #hud, body.intro #tuto { opacity: 0; }
+#intro { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
+#intro[hidden] { display: none; }
+#intro .i-black { position: absolute; inset: 0; background: #000; opacity: 1; }
+/* texte tapé à la machine, au centre de l'écran noir */
+#intro .i-type { position: absolute; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center; font: 34px "Courier New", monospace; color: #e8dcc0; letter-spacing: 2px; transition: opacity 1s; }
+#intro .i-type.out { opacity: 0; }
+/* les calques qui apparaissent en fondu (classe « on ») */
+#intro .i-letter, #intro .i-caption { opacity: 0; transition: opacity .8s, transform .8s; }
+#intro .on { opacity: 1 !important; }
+#intro .i-letter { position: absolute; right: 6vw; top: 50%; transform: translateY(-46%) rotate(1.5deg); width: min(440px, 80vw); }
+#intro .i-letter.on { transform: translateY(-50%) rotate(-1deg); }
+/* pas de barre de défilement dans la lettre (la feuille .paper du jeu en a une) ; place en bas pour le tampon */
+#intro .i-letter { overflow: visible; max-height: none; padding-bottom: 54px; }
+#intro .i-letter.family { font-style: italic; transform: translateY(-46%) rotate(-2deg); }
+#intro .i-letter.family.on { transform: translateY(-50%) rotate(-1.5deg); }
+/* tampon rouge du Parti, qui « tombe » sur la lettre */
+#intro .i-stamp { position: absolute; right: 22px; bottom: 16px; border: 4px solid #b3261e; color: #b3261e; font: 26px Impact, sans-serif; letter-spacing: 3px; padding: 4px 12px; transform: rotate(-14deg) scale(2.2); opacity: 0; transition: transform .18s ease-in, opacity .18s; }
+#intro .i-stamp:empty { display: none; }
+#intro .i-stamp.on { opacity: .85; transform: rotate(-14deg) scale(1); }
+/* légende en bas de l'écran, façon sous-titre de film */
+#intro .i-caption { position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); max-width: 80vw; text-align: center; background: rgba(10,8,6,.72); border-top: 2px solid var(--red); padding: 12px 22px; font-size: 21px; color: #f1e6cd; text-shadow: 0 2px 6px #000; }
+#intro .i-skip { position: absolute; right: 18px; bottom: 18px; pointer-events: auto; background: rgba(10,8,6,.7); color: #eee3cc; border: 1px solid #8a7648; padding: 8px 16px; font: 15px Georgia, serif; cursor: pointer; }
+#intro .i-skip:hover { background: var(--red); }
+#intro .i-skip[hidden] { display: none; }
+
+/* ---------- menu principal (Menu.ts) ---------- */
+#menu { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; padding-left: 9vw; opacity: 0; transition: opacity .7s;
+        background: linear-gradient(90deg, rgba(5,4,3,.92) 0%, rgba(5,4,3,.6) 45%, rgba(5,4,3,0) 75%); }
+#menu.on { opacity: 1; }
+#menu[hidden] { display: none; }
+#menu .m-col { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 520px; }
+#menu h1 { margin: 0; font: 92px Impact, sans-serif; letter-spacing: 6px; color: #e9d29a; text-shadow: 0 4px 24px #000, 0 0 2px var(--red); }
+#menu .m-sub { font: 18px Georgia, serif; letter-spacing: 3px; color: #cdbd98; margin: -6px 0 26px; text-transform: uppercase; }
+/* boutons : plaques sombres bordées de rouge ; le bouton principal est rouge plein */
+#menu .m-btn { min-width: 290px; text-align: left; padding: 13px 22px; background: rgba(16,12,10,.85); color: #efe4c9; border: 0; border-left: 5px solid var(--red);
+               font: 21px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; transition: transform .15s, background .15s; }
+#menu .m-btn:hover { transform: translateX(8px); background: rgba(60,20,16,.9); }
+#menu .m-btn.main { background: var(--red); border-left-color: var(--gold); color: #fff; }
+#menu .m-btn.warn { background: #6b1d16; border-left-color: #ffb050; font-size: 17px; }
+#menu .m-btn[hidden] { display: none; }
+#menu .m-controls { display: none; margin-top: 8px; background: rgba(16,12,10,.85); border-left: 4px solid var(--gold); padding: 12px 18px; font-size: 15px; }
+#menu .m-controls.on { display: grid; gap: 6px; }
+#menu .m-controls div { display: flex; gap: 12px; align-items: baseline; }
+#menu kbd { min-width: 150px; font: 13px "Courier New", monospace; color: var(--gold); }
+#menu .m-credits { position: absolute; left: 9vw; bottom: 18px; font-size: 12px; opacity: .55; }
+
+/* ---------- tutoriel du Parti (Tutorial.ts) ---------- */
+#tuto { position: fixed; top: 14px; right: 14px; z-index: 4; width: min(340px, 80vw); background: var(--paper); color: var(--ink);
+        border: 2px solid #8a7648; border-top: 6px solid var(--red); box-shadow: 0 8px 30px rgba(0,0,0,.7); padding: 10px 16px 12px; font-family: Georgia, serif; }
+#tuto[hidden] { display: none; }
+#tuto .t-head { display: flex; justify-content: space-between; font: 15px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #6b1d16; }
+#tuto p { margin: 8px 0 8px; line-height: 1.45; font-size: 15px; }
+#tuto button { background: none; border: 0; padding: 0; font: italic 12px Georgia, serif; color: #6b5a40; text-decoration: underline; cursor: pointer; }
+#tuto button[hidden] { display: none; }
+#tuto.in { animation: tutoIn .45s ease-out; }
+#tuto.final { border-top-color: var(--gold); }
+#tuto.out { opacity: 0 !important; transform: translateY(-10px); transition: opacity .6s, transform .6s; }
+@keyframes tutoIn { from { opacity: 0; transform: translateX(30px) rotate(2deg); } to { opacity: 1; transform: none; } }
+/* écran étroit : la carte du tutoriel passe sous les cases du haut pour ne pas les cacher */
+@media (max-width: 900px) { #tuto { top: 84px; } }
+/* commandes ouvertes : on cache les crédits pour qu'ils ne passent pas sous la liste */
+#menu:has(.m-controls.on) .m-credits { display: none; }
+/* lettres de la cinématique : taille qui suit l'écran ; l'ordre du Parti à droite (la galerie fuit vers la gauche),
+   la lettre de Nadia à gauche (le registre rouge, sujet du plan, est à droite) et sans la place réservée au tampon */
+#intro .i-letter { width: clamp(320px, 34vw, 520px); font-size: clamp(14px, 0.9vw + 5px, 19px); }
+#intro .i-letter h2 { font-size: clamp(20px, 1.4vw + 6px, 30px); }
+#intro .i-letter.family { right: auto; left: 6vw; padding-bottom: 22px; font-family: "Segoe Script", "Brush Script MT", Georgia, cursive; font-style: normal; }
+#intro .i-letter.family h2 { font-family: Impact, sans-serif; }
+/* écran étroit : la lettre de la cinématique est plus petite et remonte en haut, pour laisser voir la mine */
+@media (max-width: 900px) {
+  #intro .i-letter { right: 50%; top: 4vh; width: min(360px, 88vw); padding: 14px 18px 44px; font-size: 14px !important;
+                     transform: translateX(50%) rotate(1.5deg); }
+  #intro .i-letter.family { left: auto; right: 50%; padding-bottom: 14px; transform: translateX(50%) rotate(-2deg); }
+  #intro .i-letter.on, #intro .i-letter.family.on { transform: translateX(50%) rotate(-1deg); }
+  #intro .i-letter h2 { font-size: 20px; }
+  #intro .i-letter p { margin: 6px 0; line-height: 1.4; }
+  #intro .i-stamp { font-size: 20px; bottom: 10px; }
+  #intro .i-caption { font-size: 17px; bottom: 7vh; }
+}
+
+/* ---------- sensations de jeu ---------- */
+/* nombres qui s'envolent (FloatText.ts) */
+.float { position: fixed; z-index: 6; pointer-events: none; transform: translate(-50%, -50%); font: 26px Impact, sans-serif; letter-spacing: 1px;
+         color: #fff3d0; text-shadow: 0 2px 4px #000, 0 0 10px rgba(0,0,0,.6); animation: floatUp 1.1s ease-out forwards; }
+.float.ore { color: #ffc46a; }
+.float.money { color: #9be08a; transform: none; font-size: 24px; }
+@keyframes floatUp { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -60px; } }
+/* case du HUD qui pulse quand sa valeur augmente */
+.box.pop { animation: boxPop .35s ease-out; }
+@keyframes boxPop { 0% { transform: scale(1); } 35% { transform: scale(1.08); box-shadow: 0 0 18px rgba(224,176,74,.6); } 100% { transform: scale(1); } }
+
+/* lettre du réseau d'opposition : papier quadrillé, encre bleue, écriture pressée */
+.paper.secret { background: #ece6d6 repeating-linear-gradient(0deg, transparent 0 22px, rgba(60,90,140,.18) 22px 23px),
+                repeating-linear-gradient(90deg, transparent 0 22px, rgba(60,90,140,.12) 22px 23px);
+                border-color: #6d6a62; transform: rotate(-0.8deg); }
+.paper.secret h2 { color: #263c6b; font-family: "Segoe Script", "Comic Sans MS", cursive; text-transform: none; }
+.paper.secret p { font-family: "Segoe Script", "Comic Sans MS", cursive; color: #1d2c52; }
+
+/* case « Courrier » du HUD (lettres en attente) : cliquable, elle pulse pour qu'on ne l'oublie pas */
+#mailbox { pointer-events: auto; cursor: pointer; color: inherit; font: inherit; text-align: left; border: 0; border-left: 4px solid var(--gold);
+           animation: mailPulse 1.6s ease-in-out infinite; }
+#mailbox[hidden] { display: none; }
+#mailbox.secret { border-left-color: #4d6fb8; }
+#mailbox:hover { filter: brightness(1.25); }
+@keyframes mailPulse { 50% { box-shadow: 0 0 14px rgba(224,176,74,.55); } }

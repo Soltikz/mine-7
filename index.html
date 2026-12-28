@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Шахта №7 — Le Contremaître</title>
+</head>
+<body>
+<canvas id="c"></canvas>
+<!-- Interface réduite à l'essentiel : l'argent, le sac à dos et le convoi. -->
+<div id="hud">
+  <div id="top">
+    <div class="box"><span class="lbl">Roubles</span><b id="roubles">0 ₽</b></div>
+    <div class="box"><span class="lbl">Sac à dos</span><b id="pack">0 / 15</b><div class="bar"><i id="packBar"></i></div></div>
+    <!-- courrier en attente : cliquer pour le lire (touche E aussi), n'importe où dans la mine -->
+    <button id="mailbox" class="box mail" hidden><span class="lbl">Courrier · E</span><b id="mailN">1 lettre</b></button>
+  </div>
+  <div id="cartbox" class="box"><span class="lbl" id="cartLbl">Convoi</span><b id="ore">0 / 10</b><div class="bar"><i id="oreBar"></i></div></div>
+  <div id="toasts"></div>
+</div>
+<div id="flash"></div>
+<div id="modal" hidden></div>
+<div id="ending" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

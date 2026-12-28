@@ -1,0 +1,112 @@
+import { Color3, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
+import { scene } from "./MineScene.ts";
+import { oreMat, RAIL_Z, mat, trackZ } from "./EnvironmentBuilder.ts";
+import { ZONES, zoneOpen } from "./Zones.ts";
+import { bus } from "../core/EventBus.ts";
+import { state } from "../core/GameState.ts";
+import { floorHeight, rockLump } from "./Cave.ts";
+import { softPool } from "./Props.ts";
+
+/* Gisements posés au sol : on les pioche, ils s'épuisent puis repoussent. */
+export interface OreNode {
+    id: number; zone: number; root: TransformNode; pos: Vector3; hp: number; max: number; timer: number;
+    chunks: TransformNode[]; glow: TransformNode;
+    /** Tressaillement après un coup (1 juste après, puis décroît vers 0). */
+    kick: number;
+}
+export const nodes: OreNode[] = [];
+const MAX_HP = 14;
+const RESPAWN = 30;
+const veinGlow = mat("veinGlow", "#ffb060", { emissive: new Color3(0.9, 0.45, 0.15) });
+veinGlow.alpha = 0.16;
+veinGlow.disableLighting = true;
+
+
+let seed = 777;
+const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const taken: Vector3[] = [];
+for (const Z of ZONES) {
+let guard = 0, made = 0;
+while (made < Z.nodeCount && guard++ < 800) {
+    const x = Z.nodes.x0 + r() * (Z.nodes.x1 - Z.nodes.x0);
+    const z = Z.nodes.z0 + r() * (Z.nodes.z1 - Z.nodes.z0);
+    if (Math.abs(z - trackZ(x)) < 2.4 && x > -33) continue;  // couloir de la voie (suit ses courbes)
+    if (x < -25 && x > -33 && Math.abs(z - RAIL_Z) < 5) continue; // autour de l'extracteur
+    if (taken.some(t => Math.hypot(t.x - x, t.z - z) < 3.4)) continue;
+    taken.push(new Vector3(x, 0, z));
+    const root = new TransformNode("node." + nodes.length, scene);
+    root.position.set(x, 0, z);
+    root.rotation.y = r() * 6.28;
+    const chunks: TransformNode[] = [];
+    root.position.y = floorHeight(x, z);
+    // socle de roche
+    for (let i = 0; i < 3; i++) {
+        const l = rockLump(0.5, 3, nodes.length * 3 + i, 0.75);
+        const sc = 0.65 + r() * 0.5;
+        l.parent = root;
+        l.position.set((r() - 0.5) * 0.9, 0.2 * sc, (r() - 0.5) * 0.9);
+        l.scaling.setAll(sc);
+        l.isPickable = false;
+    }
+    // cristaux de minerai : prismes effilés qui sortent de la roche
+    for (let i = 0; i < 6; i++) {
+        const len = 0.3 + r() * 0.4;
+        const c = MeshBuilder.CreateCylinder("nodeOre", { diameterTop: 0.0, diameterBottom: 0.14 + r() * 0.16, height: len, tessellation: 5 }, scene);
+        c.material = oreMat;
+        c.parent = root;
+        c.position.set((r() - 0.5) * 1.0, 0.3 + len * 0.4, (r() - 0.5) * 1.0);
+        c.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8);
+        c.isPickable = false;
+        chunks.push(c);
+    }
+    // halo chaud : fait ressortir le gisement dans l'ombre
+    const glow = new TransformNode("nodeGlow", scene);
+    glow.parent = root;
+    softPool(3.2, glow, 0.5);
+    const hit = MeshBuilder.CreateSphere("nodeHit", { diameter: 2.1, segments: 6 }, scene);
+    hit.position.y = 0.6;
+    hit.parent = root;
+    hit.visibility = 0.001;
+    hit.metadata = { act: "node", id: nodes.length };
+    made++;
+    root.setEnabled(zoneOpen(Z.id));
+    nodes.push({ id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp: MAX_HP, max: MAX_HP, timer: 0, chunks, glow, kick: 0 });
+}
+}
+
+/** Retire du minerai au gisement ; renvoie la quantité effectivement obtenue. */
+export function hitNode(id: number, amount: number): number {
+    const n = nodes[id];
+    if (!n || n.hp <= 0) return 0;
+    const got = Math.min(amount, n.hp);
+    n.hp -= got;
+    n.kick = 1;
+    // la prospection géologique fait repousser les gisements plus vite
+    if (n.hp <= 0) { n.timer = RESPAWN / (1 + 0.35 * state.lv.rich); setLook(n); }
+    return got;
+}
+export const nodeDepleted = (id: number): boolean => !nodes[id] || nodes[id].hp <= 0;
+
+function setLook(n: OreNode): void {
+    const k = n.hp <= 0 ? 0 : Math.max(0.35, n.hp / n.max);
+    n.chunks.forEach((c, i) => c.setEnabled(n.hp > 0 && i < Math.ceil(k * n.chunks.length)));
+    n.glow.setEnabled(n.hp > 0);
+}
+
+export function updateNodes(dt: number): void {
+    for (const n of nodes) {
+        // tressaillement : le gisement s'écrase un peu puis reprend sa forme
+        if (n.kick > 0) {
+            n.kick = Math.max(0, n.kick - dt * 5);
+            const s = 1 - 0.09 * n.kick * Math.cos(n.kick * 9);
+            n.root.scaling.set(1 + (1 - s) * 0.6, s, 1 + (1 - s) * 0.6);
+        }
+        if (n.hp <= 0) {
+            n.timer -= dt;
+            if (n.timer <= 0) { n.max = MAX_HP + 3 * state.lv.rich; n.hp = n.max; setLook(n); }
+        } else if (n.hp < n.max) setLook(n);
+    }
+}
+
+/** Les gisements d'une zone n'apparaissent qu'une fois la zone ouverte. */
+bus.on("ZONE_OPENED", () => { for (const o of nodes) o.root.setEnabled(zoneOpen(o.zone)); });

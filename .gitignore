@@ -1,0 +1,4 @@
+# dépendances (à réinstaller avec « npm install »)
+node_modules/
+# réglages locaux de l'assistant
+.claude/
