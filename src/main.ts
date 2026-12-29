@@ -54,7 +54,8 @@ function pickAct(x: number, y: number): { act: string; point: Vector3 | null; id
 
 function interact(act: string, point: Vector3 | null, id: number): void {
     if (state.ending) return;
-    if (act === "cart" && cartState() !== "IDLE_LOADING") { return; }
+    // le convoi est parti : on ne peut rien y déposer, on le dit au joueur
+    if (act === "cart" && cartState() !== "IDLE_LOADING") { notice("Le convoi n'est pas à quai", "Attendez qu'il revienne pour déposer votre minerai.", "warn"); return; }
     if (act === "seat" && state.riding) { toggleRide(); return; }
     if (act === "node" && nodeDepleted(id)) { return; }
     // le mineur doit être assez près ; l'action se déclenche pendant son geste
@@ -102,6 +103,10 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (act === "cart") {
         const n = depositPack();
         if (n > 0) { oreDrop(n); floatAt(new Vector3(cartX(), 1.6, RAIL_Z), "+" + n, "ore"); }
+        // dépôt refusé : on explique pourquoi (avant, rien ne se passait et le joueur croyait à un bug)
+        else if (n === 0) notice("Sac à dos vide", "Piochez d'abord du minerai dans la roche.", "warn");
+        else if (state.cartBusy) notice("Le convoi est en route", "Attendez qu'il revienne à quai.", "warn");
+        else notice("Wagons pleins", "Tirez le levier pour envoyer le convoi au Parti.", "warn");
         return false;
     }
     if (act === "extractor") { const n = takeFromExtractor(); if (n > 0) oreDrop(n); return false; }

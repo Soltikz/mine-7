@@ -11,6 +11,7 @@ import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
 import { blob } from "./Props.ts";
 import { pushOut } from "./Colliders.ts";
+import { bus } from "../core/EventBus.ts";
 /* Modèle du mineur : « Worker » de Quaternius (licence CC0, via poly.pizza), un GLB riggé et animé.
    « ?inline » l'intègre au code (data URL base64) pour que le build marche aussi en double-cliquant index.html. */
 import minerUrl from "../assets/models/Miner.glb?inline";
@@ -436,10 +437,20 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
     if (state.riding) { return; }
     // point visé : le centre du gisement, sinon l'endroit cliqué, sinon l'objet lui-même (touches Espace, E…)
     const s = spotFor(kind, id);
-    const tx = kind === "node" ? nodes[id].pos.x : point ? point.x : s.look[0];
-    const tz = kind === "node" ? nodes[id].pos.z : point ? point.z : s.look[1];
-    // trop loin : on ne fait rien (pas de message, le joueur voit bien qu'il doit s'approcher)
-    if (Math.hypot(root.position.x - tx, root.position.z - tz) > REACH) return;
+    let tx = kind === "node" ? nodes[id].pos.x : point ? point.x : s.look[0];
+    let tz = kind === "node" ? nodes[id].pos.z : point ? point.z : s.look[1];
+    // wagons et extracteur sont de gros objets : on ne mesure pas la distance jusqu'au point cliqué (qui peut être
+    // sur la face d'en face, à 2 m de plus), mais jusqu'au bord de l'objet le plus proche du mineur
+    if (point && (kind === "cart" || kind === "seat" || kind === "extractor")) {
+        const cl = (v: number, a: number) => Math.max(-a, Math.min(a, v));
+        tx = point.x + cl(root.position.x - point.x, 0.9);
+        tz = point.z + cl(root.position.z - point.z, 0.7);
+    }
+    // trop loin : rien ne se passe, mais on le dit au joueur (sauf pour les gisements, où on voit bien qu'il faut s'approcher)
+    if (Math.hypot(root.position.x - tx, root.position.z - tz) > REACH) {
+        if (kind !== "node") bus.emit("NOTICE", { t: "Trop loin", s: "Approchez-vous davantage pour faire cette action.", kind: "warn" });
+        return;
+    }
     startAnim(kind, point, id, tx, tz);
 }
 /** Le mineur est en plein geste (coup de pioche, levier…). Sert à enchaîner les coups quand on reste appuyé. */
