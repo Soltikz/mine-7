@@ -3,7 +3,6 @@ import { buyUpgrade, state } from "../core/GameState.ts";
 import { CHAPTERS, UPGRADES, upgradeCost, type UpgradeDef, type UpgradeId } from "../gameplay/Upgrades.ts";
 import { closeModal } from "./LetterModal.ts";
 import { paper } from "./IntroSound.ts";
-import { dossierWord } from "../scene/StatusProps.ts";
 /* Le registre est un document du Parti : on n'y trouve que les réquisitions de matériel (plus de caisse noire ni de fuite). */
 
 /** Noms des zones (mêmes que dans scene/Zones.ts), pour expliquer un achat verrouillé. */
@@ -66,17 +65,24 @@ function render(flip = false): void {
 
     // ----- page de gauche : la fiche de l'achat choisi -----
     const left = el("div", "b-page b-left");
-    left.append(el("div", "b-head", "Registre des réquisitions"),
-        el("div", "b-money", `Roubles disponibles : ${Math.floor(state.roubles)} ₽ · Dossier : ${dossierWord()}`));
+    // page épurée : le nom, ce que c'est, ce que ça fait, le niveau, et le bouton
+    left.append(el("div", "b-money", `${Math.floor(state.roubles)} ₽ disponibles`));
     const u = UPGRADES.find(x => x.id === sel)!;
     const st = status(u);
     const card = el("div", "b-card");
-    card.append(el("div", "b-chap", CHAPTERS[u.chap - 1].title), el("h2", "", u.name),
-        el("div", "b-lvl", `Niveau ${st.lvl} / ${u.max}`), el("p", "", u.desc(st.lvl)));
-    if (st.lock) card.appendChild(el("div", "b-lock", "Verrouillé : " + st.lock));
+    card.append(el("h2", "", u.name), el("p", "b-about", u.about));
+    const eff = el("div", "b-effect");
+    eff.append(el("b", "", "Effet"), el("span", "", u.desc(st.lvl)));
+    card.appendChild(eff);
+    // niveau : des petites cases (pleines = achetées), ou « achat unique »
+    const lv = el("div", "b-pips");
+    if (u.max === 1) lv.textContent = st.lvl ? "Acquis" : "Achat unique";
+    else for (let i = 0; i < u.max; i++) lv.appendChild(el("i", i < st.lvl ? "on" : ""));
+    card.appendChild(lv);
+    if (st.lock) card.appendChild(el("div", "b-lock", st.lock));
     const buy = el("button", "b-buy", st.maxed ? "Niveau maximal atteint" : st.lock ? "Fermé" : `Réquisitionner · ${st.cost} ₽`) as HTMLButtonElement;
     buy.disabled = !st.can;
-    if (!st.maxed && !st.lock && !st.can) card.appendChild(el("div", "b-lock", `Il vous manque ${Math.ceil(st.cost - state.roubles)} ₽.`));
+    if (!st.maxed && !st.lock && !st.can) card.appendChild(el("div", "b-lock", `Il vous manque ${Math.ceil(st.cost - state.roubles)} ₽`));
     buy.onclick = () => { buyUpgrade(u.id); if (open) render(); };   // (un achat ferme le registre pour montrer la machine)
     card.appendChild(buy);
     left.appendChild(card);
@@ -85,13 +91,13 @@ function render(flip = false): void {
 
     // ----- page de droite : la liste du chapitre -----
     const right = el("div", "b-page b-right" + (flip ? " flip" : ""));
-    right.append(el("h3", "", CHAPTERS[chap].title), el("div", "b-intro", CHAPTERS[chap].intro));
+    right.append(el("h3", "", CHAPTERS[chap].title));
     for (const x of UPGRADES.filter(v => v.chap === chap + 1)) {
         const s2 = status(x);
         const line = el("button", "b-item" + (x.id === sel ? " on" : "") + (s2.can ? " can" : ""));
+        // une ligne simple : le nom et le prix (ou « acquis », « fermé »)
         line.append(el("span", "b-name", x.name),
-            el("span", "b-price", s2.maxed ? "max" : s2.lock ? "fermé" : `${s2.cost} ₽`),
-            el("span", "b-sub", `niv. ${s2.lvl} / ${x.max}`));
+            el("span", "b-price", s2.maxed ? (x.max === 1 ? "acquis" : "max") : s2.lock ? "fermé" : `${s2.cost} ₽`));
         line.onclick = () => { sel = x.id; render(); };
         right.appendChild(line);
     }

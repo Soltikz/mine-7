@@ -248,7 +248,13 @@ body:has(#modal:not([hidden])) #notice { top: auto; bottom: 4%; }
 @keyframes bookFlip { from { transform: rotateY(-75deg); filter: brightness(.7); } to { transform: rotateY(0); filter: none; } }
 .b-spine { background: linear-gradient(90deg, #b9a77f, #8c7a55 50%, #b9a77f); }
 .b-head { font: 22px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #6b1d16; border-bottom: 2px solid #6b1d16; padding-bottom: 6px; }
-.b-money { font-size: 14px; font-style: italic; opacity: .8; margin: 6px 0 18px; }
+.b-money { font-size: 14px; font-style: italic; opacity: .75; margin: 0 0 22px; text-align: right; }
+.b-about { font-style: italic; font-size: 16px !important; opacity: .85; }
+.b-effect { border-left: 3px solid #6b1d16; padding: 4px 0 4px 12px; margin: 14px 0 16px; font-size: 16px; line-height: 1.45; }
+.b-effect b { display: block; font: 13px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #6b1d16; }
+.b-pips { display: flex; gap: 5px; flex-wrap: wrap; margin: 0 0 16px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #6b1d16; }
+.b-pips i { width: 12px; height: 12px; border: 2px solid #6b1d16; border-radius: 2px; }
+.b-pips i.on { background: #6b1d16; }
 .b-card h2 { margin: 2px 0 2px; font: 28px Impact, sans-serif; letter-spacing: 1px; color: #2a2018; }
 .b-chap { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6b1d16; }
 .b-lvl { font-size: 14px; opacity: .75; margin-bottom: 8px; }

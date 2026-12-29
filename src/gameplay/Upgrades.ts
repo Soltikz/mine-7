@@ -7,6 +7,8 @@ export interface UpgradeDef {
     base: number;
     growth: number;
     max: number;
+    /** Petite description de l'objet, montrée dans le registre (ce que c'est, en une ou deux phrases). */
+    about: string;
     /** Chapitre du registre : 1 le mineur, 2 le convoi, 3 l'extracteur, 4 la galerie. */
     chap: 1 | 2 | 3 | 4;
     /** Zone de la mine qui doit être ouverte (à la dynamite) pour débloquer cet achat. */
@@ -14,24 +16,24 @@ export interface UpgradeDef {
 }
 
 export const UPGRADES: UpgradeDef[] = [
-    { id: "pick", chap: 1, name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${2 + l})` },
+    { id: "pick", about: "Une pioche forgée à l'usine de Magnitogorsk, plus dure que la roche de l'Oural.", chap: 1, name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${2 + l})` },
     // « autoclicker » : arrêté près d'un gisement, le mineur frappe tout seul ; chaque niveau raccourcit l'attente
     // achat unique (pas de niveaux) : il débloque le minage en restant appuyé
-    { id: "auto", chap: 1, name: "Marteau-piqueur", base: 60, growth: 1, max: 1, desc: l => l ? "Acquis : restez appuyé sur le clic (ou Espace) pour piocher en continu, 1 coup par seconde" : "Achat unique : restez appuyé sur le clic ou sur Espace pour piocher en continu, au lieu de cliquer à chaque coup" },
-    { id: "sack", chap: 1, name: "Sac à dos renforcé", base: 20, growth: 1.5, max: 20, desc: l => `+5 de capacité (actuel : ${15 + 5 * l})` },
-    { id: "drill", chap: 3, name: "Extracteur automatique", base: 40, growth: 1.6, max: 20, desc: l => l ? `Extrait ${(0.5 * l).toFixed(1)} minerai/s dans sa trémie` : "Installe au fond de la mine une machine qui extrait seule" },
-    { id: "bin", chap: 2, name: "Wagon de minerai supplémentaire", base: 45, growth: 2.1, max: 4, desc: l => `+1 wagon de 10 minerais (convoi actuel : ${l + 1} wagon${l ? "s" : ""}, ${10 * (l + 1)} minerais)` },
+    { id: "auto", about: "Un marteau à air comprimé, comme ceux des brigades d'élite. Plus besoin de lever la pioche à chaque coup.", chap: 1, name: "Marteau-piqueur", base: 60, growth: 1, max: 1, desc: l => l ? "Acquis : restez appuyé sur le clic (ou Espace) pour piocher en continu, 1 coup par seconde" : "Achat unique : restez appuyé sur le clic ou sur Espace pour piocher en continu, au lieu de cliquer à chaque coup" },
+    { id: "sack", about: "Un sac en toile de bâche, cousu double. On peut y entasser davantage de minerai avant de remonter.", chap: 1, name: "Sac à dos renforcé", base: 20, growth: 1.5, max: 20, desc: l => `+5 de capacité (actuel : ${15 + 5 * l})` },
+    { id: "drill", about: "Une machine installée au fond de la galerie. Elle creuse la roche toute seule et remplit sa trémie.", chap: 3, name: "Extracteur automatique", base: 40, growth: 1.6, max: 20, desc: l => l ? `Extrait ${(0.5 * l).toFixed(1)} minerai/s dans sa trémie` : "Installe au fond de la mine une machine qui extrait seule" },
+    { id: "bin", about: "Un wagon de plus accroché au convoi. Chaque voyage vers la surface emporte davantage de minerai.", chap: 2, name: "Wagon de minerai supplémentaire", base: 45, growth: 2.1, max: 4, desc: l => `+1 wagon de 10 minerais (convoi actuel : ${l + 1} wagon${l ? "s" : ""}, ${10 * (l + 1)} minerais)` },
     // après les 5 wagons : des planches qui rehaussent les bennes
-    { id: "planks", chap: 2, name: "Rehausses en planches", base: 420, growth: 1.9, max: 3, desc: l => `+4 minerais par wagon (actuel : ${10 + 4 * l} par wagon)` },
-    { id: "loco", chap: 2, name: "Locotracteur électrique", base: 60, growth: 1.7, max: 12, desc: l => `Convoi plus rapide (×${(1 + 0.25 * l).toFixed(2)})` },
+    { id: "planks", about: "Des planches clouées sur le bord des bennes pour les rendre plus hautes. Chaque wagon en contient plus.", chap: 2, name: "Rehausses en planches", base: 420, growth: 1.9, max: 3, desc: l => `+4 minerais par wagon (actuel : ${10 + 4 * l} par wagon)` },
+    { id: "loco", about: "Un petit locotracteur électrique remplace les chevaux. Le convoi part et revient plus vite.", chap: 2, name: "Locotracteur électrique", base: 60, growth: 1.7, max: 12, desc: l => `Convoi plus rapide (×${(1 + 0.25 * l).toFixed(2)})` },
     // (identifiant « relay » gardé pour les anciennes sauvegardes ; c'était le « convoi automatique »)
-    { id: "relay", chap: 3, name: "Wagonnet de l'extracteur", base: 120, growth: 1.8, max: 5, desc: l => l ? `Benne suspendue sur son propre rail : ${6 + 4 * l} minerais par voyage, vidés dans votre convoi à quai` : "Une benne suspendue au plafond apporte seule le minerai de l'extracteur jusqu'au convoi à quai" },
-    { id: "sort", chap: 2, name: "Triage de minerai pur", base: 50, growth: 1.8, max: 12, desc: l => `Le minerai trié est payé plus cher : chaque minerai livré rapporte 0,5 ₽ de plus. Aujourd'hui : ${(2 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ par minerai, ${(2.5 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ au niveau suivant.` },
+    { id: "relay", about: "Une benne suspendue à un rail sous les poutres. Elle apporte seule le minerai de l'extracteur jusqu'au convoi.", chap: 3, name: "Wagonnet de l'extracteur", base: 120, growth: 1.8, max: 5, desc: l => l ? `Benne suspendue sur son propre rail : ${6 + 4 * l} minerais par voyage, vidés dans votre convoi à quai` : "Une benne suspendue au plafond apporte seule le minerai de l'extracteur jusqu'au convoi à quai" },
+    { id: "sort", about: "Une équipe trie le minerai avant la livraison. Le minerai pur est payé plus cher par le Parti.", chap: 2, name: "Triage de minerai pur", base: 50, growth: 1.8, max: 12, desc: l => `Le minerai trié est payé plus cher : chaque minerai livré rapporte 0,5 ₽ de plus. Aujourd'hui : ${(2 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ par minerai, ${(2.5 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ au niveau suivant.` },
     // achats débloqués en agrandissant la mine
-    { id: "boots", chap: 1, zone: 1, name: "Bottes de mineur cloutées", base: 80, growth: 1.6, max: 5, desc: l => `+12 % de vitesse de marche (actuel : ×${(1 + 0.12 * l).toFixed(2)})` },
-    { id: "rich", chap: 4, zone: 2, name: "Prospection géologique", base: 150, growth: 1.7, max: 8, desc: l => `Gisements plus riches (+3 minerais) et qui repoussent plus vite (${Math.round(30 / (1 + 0.35 * l))} s)` },
-    { id: "drill2", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
-    { id: "brigade", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
+    { id: "boots", about: "Des semelles cloutées qui accrochent sur la roche mouillée. On marche plus vite sans glisser.", chap: 1, zone: 1, name: "Bottes de mineur cloutées", base: 80, growth: 1.6, max: 5, desc: l => `+12 % de vitesse de marche (actuel : ×${(1 + 0.12 * l).toFixed(2)})` },
+    { id: "rich", about: "Des géologues de Sverdlovsk viennent sonder la roche. Ils indiquent où se trouvent les filons les plus riches.", chap: 4, zone: 2, name: "Prospection géologique", base: 150, growth: 1.7, max: 8, desc: l => `Gisements plus riches (+3 minerais) et qui repoussent plus vite (${Math.round(30 / (1 + 0.35 * l))} s)` },
+    { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
+    { id: "brigade", about: "Une équipe de travailleurs de choc, qui veulent battre les records. Ils remplissent votre sac pendant que vous travaillez.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
 ];
 
 /** Temps entre deux coups quand on reste appuyé avec le marteau-piqueur (0 = pas de marteau-piqueur). */
