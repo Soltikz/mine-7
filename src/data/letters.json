@@ -34,5 +34,14 @@
     "options": [ { "label": "Témoigner contre lui", "effects": { "suspicion": -18, "morale": -10 } }, { "label": "Dire que vous ne savez rien", "effects": { "suspicion": 16 } } ] },
   { "id": "toit", "kind": "family", "from": "Ta mère", "title": "Le toit fuit", "minMin": 22.5,
     "text": "La neige est lourde et le toit s'affaisse. Il faudrait 50 roubles de planches avant qu'il ne cède.",
-    "options": [ { "label": "Envoyer 50 roubles", "effects": { "roubles": -50, "health": 15, "morale": 5 } }, { "label": "Qu'ils s'arrangent", "effects": { "health": -20, "morale": -10 } } ] }
+    "options": [ { "label": "Envoyer 50 roubles", "effects": { "roubles": -50, "health": 15, "morale": 5 } }, { "label": "Qu'ils s'arrangent", "effects": { "health": -20, "morale": -10 } } ] },
+  { "id": "cadeau_echarpe", "kind": "family", "from": "Ta femme, Nadejda", "title": "Un colis de la maison", "minMin": 4,
+    "text": "Mon Grigori,\n\nJ'ai défait mon vieux pull rouge et je t'ai tricoté une écharpe. Les soirs où les enfants dorment, je tricote en pensant à toi au fond de la mine.\n\nMets-la, il fait si froid chez vous. Elle te tiendra chaud jusqu'à ce que je puisse le faire moi-même.",
+    "options": [ { "label": "La nouer autour du cou", "effects": { "morale": 15, "health": 3 }, "keep": "echarpe" }, { "label": "La garder pour les jours de fête", "effects": { "morale": 10 }, "keep": "echarpe" } ] },
+  { "id": "cadeau_dessin", "kind": "family", "from": "Ta femme, Nadejda", "title": "Micha t'a fait un dessin", "minMin": 6,
+    "text": "Grigori,\n\nMicha a voulu que je t'envoie ce dessin. C'est toi, dans la mine. Il t'a fait plus grand que la montagne, avec une étoile sur le casque.\n\nIl dit à tout le monde que son papa sort le fer pour les fusées.",
+    "options": [ { "label": "L'accrocher au-dessus du bureau", "effects": { "morale": 18 }, "keep": "dessin" }, { "label": "Lui répondre par un dessin à mon tour", "effects": { "morale": 22, "suspicion": 2 }, "keep": "dessin" } ] },
+  { "id": "cadeau_bulletin", "kind": "family", "from": "Ta fille, Macha", "title": "J'ai eu 5 en calcul !", "minMin": 8,
+    "text": "Papa !\n\nJ'ai eu la meilleure note de la classe en calcul. La maîtresse l'a écrit sur mon bulletin, et je te l'envoie pour que tu le voies.\n\nQuand je serai grande, je serai ingénieure des mines, comme ça on travaillera ensemble.",
+    "options": [ { "label": "« Je suis fier de toi, ma fille »", "effects": { "morale": 16 }, "keep": "bulletin" }, { "label": "Lui envoyer 15 roubles pour des cahiers", "effects": { "roubles": -15, "morale": 20, "health": 3 }, "keep": "bulletin" } ] }
 ]

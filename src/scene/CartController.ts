@@ -319,6 +319,13 @@ export function updateCart(dt: number): void {
         c.root.position.set(x, 0, trackZ(x));
         c.root.rotation.y = -Math.atan(trackSlope(x));
         for (const w of c.wheels) w.rotation.z -= moved / 0.2;
+        // wagon déraillé (gameplay/Accidents.ts) : le dernier wagon a sauté hors des rails, penché sur le côté
+        c.root.rotation.z = 0;
+        if (i === n && i > 0 && state.wagonDerailed > 0 && st === "IDLE_LOADING") {
+            c.root.rotation.z = 0.2;
+            c.root.position.z += 0.35;
+            c.root.position.y += 0.1;
+        }
     });
 
     // chargement : les wagons se remplissent dans l'ordre, un bloc de plus par image jusqu'au bon nombre

@@ -7,10 +7,17 @@ import { repairWagon, updateOpposition, useHideout } from "./gameplay/Opposition
 import { updateInspection } from "./gameplay/Inspection.ts";
 import { hideoutId, stoveBurn, stoveId, trapId, updateStoryProps } from "./scene/StoryProps.ts";
 import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
-import { bookMesh, letterMesh, miningBurst, RAIL_Z } from "./scene/EnvironmentBuilder.ts";
-import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH } from "./scene/Nodes.ts";
+import { bookMesh, letterMesh, miningBurst, RAIL_Z, EXTR_X } from "./scene/EnvironmentBuilder.ts";
+import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
 import { updateTram } from "./scene/Tram.ts";
+import { updateRats } from "./scene/Rats.ts";
+import { radioId, toggleRadio, updateRadio } from "./scene/Radio.ts";
+import { fixDerail, fixMachine, updateAccidents } from "./gameplay/Accidents.ts";
+import { updateChallenges } from "./gameplay/Challenges.ts";
+import { hitPile, updateDebris } from "./scene/Debris.ts";
+import "./ui/Flashback.ts";      // flashback quand on trouve un objet caché dans les décombres
+import "./ui/PlanReport.ts";     // rapport de fin de Plan (il s'ouvre tout seul à la fin de chaque Plan)
 import { canBlast, placeCharge, plugSpot, updateZones, ZONES } from "./scene/Zones.ts";
 import { cartState, cartX, endDrive, nearSeat, startDrive, trainStopped, updateCart } from "./scene/CartController.ts";
 import { updateCamera } from "./scene/FollowCamera.ts";
@@ -31,7 +38,7 @@ import { updateModels } from "./scene/Models.ts";
 import { bootMenu, introActive, updateIntro } from "./ui/Intro.ts";
 import { updateTutorial } from "./ui/Tutorial.ts";
 import { updateAudio } from "./ui/GameAudio.ts";
-import { oreDrop, paper as paperSnd, pickHit } from "./ui/IntroSound.ts";
+import { clunk, oreDrop, paper as paperSnd, pickHit } from "./ui/IntroSound.ts";
 import { floatAt } from "./ui/FloatText.ts";
 import { updateStatusProps } from "./scene/StatusProps.ts";
 import { updateMineLife } from "./scene/MineLife.ts";
@@ -93,13 +100,19 @@ function toggleRide(): void {
 /** Exécute l'action. Renvoie true si le geste doit continuer (piochage répété). */
 function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (state.ending) return false;
+    // tas de décombres : un coup de pioche (au dernier, il s'effondre et peut révéler un objet caché)
+    if (act === "debris") { hitPile(id); pickHit(); kick(0.08); return false; }
     if (act === "node") {
         const n = nodes[id];
         const room = state.packCap - state.pack;
         if (room < 1) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return false; }
         // les zones profondes rapportent plus par coup (ZONE_RICH : ×1 à ×2,5)
-        const got = hitNode(id, Math.min(Math.round(state.clickPower * ZONE_RICH[n.zone]), room));
+        // minerai pauvre (gris) : moitié moins par coup (nodeYield), mais au moins 1
+        const got = hitNode(id, Math.min(Math.max(1, Math.round(state.clickPower * ZONE_RICH[n.zone] * nodeYield(id))), room));
         if (got <= 0) { return false; }
+        bus.emit("MINED", got);
+        // la première fois qu'on pioche du minerai pauvre, on explique pourquoi il rapporte moins
+        if (n.poor && !state.warned.includes("poorOre")) { state.warned.push("poorOre"); notice("Minerai pauvre", "Ce minerai gris et terne rapporte moitié moins. Cherchez les gisements qui brillent.", "info", 5); }
         addToPack(got);
         pickHit();
         kick(0.06);                                             // légère secousse de la caméra
@@ -111,6 +124,8 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (act === "plug") { placeCharge(id); return false; }
     if (act === "seat") { toggleRide(); return false; }
     if (act === "cart") {
+        // wagon déraillé : un clic = un coup de réparation (on le soulève pour le remettre sur les rails)
+        if (fixDerail()) { clunk(); miningBurst(new Vector3(cartX(), 0.4, RAIL_Z - 0.4)); kick(0.12); return false; }
         const n = depositPack();
         if (n > 0) { oreDrop(n); floatAt(new Vector3(cartX(), 1.6, RAIL_Z), "+" + n, "ore"); }
         // dépôt refusé : on explique pourquoi (avant, rien ne se passait et le joueur croyait à un bug)
@@ -119,7 +134,11 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
         else notice("Wagons pleins", "Tirez le levier pour envoyer le convoi au Parti.", "warn");
         return false;
     }
-    if (act === "extractor") { const n = takeFromExtractor(); if (n > 0) oreDrop(n); return false; }
+    // extracteur en panne : un clic = un coup de clé ; sinon on vide sa trémie dans le sac
+    if (act === "extractor") {
+        if (fixMachine()) { clunk(); miningBurst(new Vector3(EXTR_X + 1.4, 1.2, RAIL_Z - 1)); kick(0.1); return false; }
+        const n = takeFromExtractor(); if (n > 0) oreDrop(n); return false;
+    }
     if (act === "lever") { dispatch(); return false; }
     if (act === "prop") { useProp(id); return false; }
     if (act === "book") { if (bookOpen()) closeBook(); else openBook(); }
@@ -136,6 +155,7 @@ function useProp(id: number): void {
         stoveBurn(); paperSnd();
         toast("La lettre part en fumée.");
     } else if (id === hideoutId) useHideout();
+    else if (id === radioId) toggleRadio();
     else if (id === trapId) repairWagon();
 }
 
@@ -253,6 +273,9 @@ function frame(dt: number): void {
     updateCart(dt);
     updateCharacter(dt);
     updateNodes(dt);
+    updateRats(dt, t);
+    updateDebris(dt);
+    updateRadio(dt, t);
     updateZones(dt, t);
     updateExtractor(dt, t);
     updateTram(dt);
@@ -267,6 +290,8 @@ function frame(dt: number): void {
     updatePlan(storyDt);
     updateOpposition(storyDt);
     updateInspection(storyDt);
+    updateAccidents(storyDt);
+    updateChallenges(storyDt);
     updateStoryProps(dt, t);
     updateAudio(dt);
     updateStatusProps(t);

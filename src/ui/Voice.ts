@@ -9,12 +9,12 @@ import { voiceKey, type Who } from "../data/VoiceLines.ts";
 let cur: HTMLAudioElement | null = null;
 let volume = 1;
 
-/** Lit une réplique. who : le personnage qui parle (choisit la voix). */
-export function speak(who: Who, text: string): void {
+/** Lit une réplique. who : le personnage qui parle (choisit la voix) ; vol : volume de cette réplique (0 à 1). */
+export function speak(who: Who, text: string, vol = 1): void {
     stopVoice();
     if (!text || volume <= 0) return;
     const a = new Audio(`voices/${voiceKey(who, text)}.mp3`);
-    a.volume = volume;
+    a.volume = volume * vol;
     a.addEventListener("error", () => { if (cur === a) cur = null; });
     a.play().catch(() => { if (cur === a) cur = null; });
     cur = a;

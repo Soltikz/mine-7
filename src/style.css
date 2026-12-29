@@ -282,3 +282,40 @@ body:has(#modal:not([hidden])) #notice { top: auto; bottom: 4%; }
 .b-tab.on { background: #ecdfbf; color: #6b1d16; }
 .b-close { position: absolute; top: 4px; right: 8px; background: none; border: 0; color: #f1e2bd; font-size: 26px; cursor: pointer; }
 @media (max-width: 700px) { .book { grid-template-columns: 1fr; } .b-spine { display: none; } .b-page { min-height: 0; } }
+
+/* annonce de la radio du bureau : sous-titre au-dessus des pensées de Volkov, avec l'étiquette « Radio Moscou » */
+#radioSub { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 4; pointer-events: none; max-width: 66vw;
+  font: 17px "Courier New", monospace; color: #e8dcc0; background: rgba(10,8,6,.62); padding: 6px 14px; border-left: 3px solid var(--red);
+  opacity: 0; transition: opacity .5s; text-align: center; }
+#radioSub.on { opacity: 1; }
+#radioSub::before { content: "RADIO MOSCOU · "; color: #ff7a62; font-weight: bold; }
+
+/* défi du contremaître : petit encadré sous le HUD, à gauche, visible seulement pendant un défi */
+#challenge { position: fixed; top: 86px; left: 12px; z-index: 3; width: 260px; padding: 8px 12px 10px; background: var(--dark);
+  border-left: 3px solid var(--gold); color: #f1e6cc; pointer-events: none; opacity: 0; transform: translateX(-12px); transition: opacity .4s, transform .4s; }
+#challenge.on { opacity: 1; transform: none; }
+#challenge b { display: block; font: 16px Georgia, serif; margin: 3px 0 6px; }
+#challenge .bar { height: 5px; background: rgba(255,255,255,.12); }
+#challenge .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+#challenge span { display: block; margin-top: 4px; font-size: 12px; opacity: .8; }
+
+/* rapport de fin de Plan : document du Parti avec un tableau et un gros tampon */
+.paper.report { position: relative; width: min(520px, 92vw); overflow: hidden; }
+.paper.report h2, .paper.report .from { padding-right: 150px; }
+.r-line { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #a8956b; font-size: 16px; }
+.r-line.good b { color: #1f6b2a; } .r-line.bad b { color: #a3241a; }
+.r-words { font-style: italic; margin: 16px 0 10px !important; }
+.r-stamp { position: absolute; right: 18px; top: 22px; border: 3px solid; padding: 3px 10px; font: 20px Impact, sans-serif; letter-spacing: 3px;
+  text-transform: uppercase; transform: rotate(-12deg) scale(2.2); opacity: 0; transition: transform .18s ease-in, opacity .18s; pointer-events: none; }
+.r-stamp.ok { color: rgba(31,107,42,.85); border-color: rgba(31,107,42,.85); }
+.r-stamp.ko { color: rgba(179,38,30,.85); border-color: rgba(179,38,30,.85); }
+.r-stamp.on { opacity: 1; transform: rotate(-12deg) scale(1); }
+.r-go { display: block; width: 100%; margin-top: 16px; padding: 11px; background: var(--red); color: #fff; border: 0; font: 18px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+
+/* flashback : feuille jaunie en sépia, souvenir tapé à la machine */
+.paper.flashback { width: min(560px, 92vw); background: #d9c39a; filter: sepia(.35); box-shadow: 0 0 0 100vmax rgba(40,26,10,.55), 0 10px 40px #000; }
+.fb-head { font: 12px "Courier New", monospace; letter-spacing: 3px; text-transform: uppercase; opacity: .7; }
+.fb-found { font-style: italic; }
+.fb-when { margin-top: 14px; font: bold 13px "Courier New", monospace; color: #6b3d1a; }
+.fb-mem { font: 16px/1.55 "Courier New", monospace; min-height: 7em; white-space: pre-wrap; }
+.b-memo:disabled { opacity: .45; cursor: default; }

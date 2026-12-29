@@ -4,6 +4,7 @@ import { camera, scene } from "./MineScene.ts";
 import { box, EXTR_X, ironMat, mat, oreMat, RAIL_Z, woodMat, trackZ } from "./EnvironmentBuilder.ts";
 import { cartX, seatPose, seatX } from "./CartController.ts";
 import { nodeDepleted, nodes } from "./Nodes.ts";
+import { pilePos } from "./Debris.ts";
 import { floorHeight } from "./Cave.ts";
 import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
@@ -16,7 +17,7 @@ import minerUrl from "../assets/models/Miner.glb?inline";
 
 /* Le contremaître : un mineur soviétique à la 3e personne, déplaçable au clavier (ZQSD / flèches). */
 type Anim = "swing" | "pull" | "touch";
-export type ActKind = "node" | "cart" | "extractor" | "lever" | "book" | "letter" | "plug" | "seat" | "prop";
+export type ActKind = "node" | "cart" | "extractor" | "lever" | "book" | "letter" | "plug" | "seat" | "prop" | "debris";
 /** Objets ajoutés par l'histoire (poêle, planque…) : position au sol de chacun, repérée par son numéro. */
 const propSpots: [number, number][] = [];
 /** Déclare un objet sur lequel on peut agir (action « prop ») ; renvoie son numéro. */
@@ -385,6 +386,8 @@ function spotFor(kind: ActKind, id: number): Spot {
         case "cart": return { x: cartX(), z: RAIL_Z - 1.5, look: [cartX(), RAIL_Z], anim: "touch" };
         case "prop": return { x: 0, z: 0, look: propSpots[id], anim: "touch" };
         case "extractor": return { x: EXTR_X + 3.2, z: RAIL_Z - 2.0, look: [EXTR_X + 2.4, RAIL_Z], anim: "touch" };
+        // tas de décombres : on le pioche comme un gisement
+        case "debris": { const p = pilePos(id); return { x: p.x, z: p.z, look: [p.x, p.z], anim: "swing" }; }
         default: {
             // gisement : on se place du côté d'où l'on vient
             const n = nodes[id];
@@ -435,8 +438,8 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
     if (state.riding) { return; }
     // point visé : le centre du gisement, sinon l'endroit cliqué, sinon l'objet lui-même (touches Espace, E…)
     const s = spotFor(kind, id);
-    let tx = kind === "node" ? nodes[id].pos.x : point ? point.x : s.look[0];
-    let tz = kind === "node" ? nodes[id].pos.z : point ? point.z : s.look[1];
+    let tx = kind === "node" ? nodes[id].pos.x : kind === "debris" ? s.look[0] : point ? point.x : s.look[0];
+    let tz = kind === "node" ? nodes[id].pos.z : kind === "debris" ? s.look[1] : point ? point.z : s.look[1];
     // wagons et extracteur sont de gros objets : main.ts donne déjà le point de l'objet le plus proche du mineur ;
     // on accorde en plus une marge (0,9 m en x, 0,7 m en z) pour que le joueur n'ait pas à se coller à la caisse
     if (point && (kind === "cart" || kind === "seat" || kind === "extractor")) {

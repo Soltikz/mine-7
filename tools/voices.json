@@ -2,13 +2,41 @@
   "model": "s3-pro-free",
   "about": "Voix publiques de fish.audio (identifiants « _id »). Aucune voix de personne réelle connue.",
   "voices": {
-    "narr":     { "id": "4f2a0684dd0247dda68f339738c780e6", "name": "Le narrateur" },
-    "party":    { "id": "6d3a8a05a287483ab32da9891d7f7fc9", "name": "Unique" },
-    "agent":    { "id": "3bce5f0710f949888abe982ded1ef731", "name": "Lama Faché" },
-    "volkov":   { "id": "b6efa2e7896645c28589046c576ddb2e", "name": "Voix de documentaire" },
-    "seriozha": { "id": "d704cf8f1216490cbfbed89955f0e938", "name": "Arnold" },
-    "nadia":    { "id": "a288bdc744da4ad194921adad6863175", "name": "Clémence" },
-    "mother":   { "id": "966a09df9c194c04818dbb9bf27e6ae0", "name": "frances 1" },
-    "macha":    { "id": "4db78fc6d8274fb5997cf2609cd5400f", "name": "voix enfant" }
+    "narr": {
+      "id": "4f2a0684dd0247dda68f339738c780e6",
+      "name": "Le narrateur"
+    },
+    "party": {
+      "id": "6d3a8a05a287483ab32da9891d7f7fc9",
+      "name": "Unique"
+    },
+    "agent": {
+      "id": "3bce5f0710f949888abe982ded1ef731",
+      "name": "Lama Faché"
+    },
+    "volkov": {
+      "id": "b6efa2e7896645c28589046c576ddb2e",
+      "name": "Voix de documentaire"
+    },
+    "seriozha": {
+      "id": "d704cf8f1216490cbfbed89955f0e938",
+      "name": "Arnold"
+    },
+    "nadia": {
+      "id": "a288bdc744da4ad194921adad6863175",
+      "name": "Clémence"
+    },
+    "mother": {
+      "id": "966a09df9c194c04818dbb9bf27e6ae0",
+      "name": "frances 1"
+    },
+    "macha": {
+      "id": "4db78fc6d8274fb5997cf2609cd5400f",
+      "name": "voix enfant"
+    },
+    "radio": {
+      "id": "73174fdddaed4b8e882eaaf3bb8eb023",
+      "name": "Foot (speaker)"
+    }
   }
 }

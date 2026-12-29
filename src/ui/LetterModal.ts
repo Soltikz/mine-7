@@ -6,10 +6,22 @@ import { speak, stopVoice } from "./Voice.ts";
 import { letterVoice } from "../data/VoiceLines.ts";
 
 const modal = document.getElementById("modal")!;
-let mode: "none" | "letter" | "book" = "none";
+let mode: "none" | "letter" | "book" | "doc" = "none";
 export const modalMode = () => mode;
 
 export function closeModal(): void { if (mode === "letter") stopVoice(); modal.hidden = true; modal.innerHTML = ""; mode = "none"; }
+
+/** Ouvre une feuille quelconque (rapport de fin de Plan, souvenir…) dans la fenêtre des lettres :
+    le jeu est en pause tant qu'elle est ouverte. build remplit la feuille ; cls : classe CSS en plus. */
+export function openDocument(build: (paperEl: HTMLElement) => void, cls = ""): void {
+    mode = "doc";
+    modal.hidden = false;
+    modal.innerHTML = "";
+    const p = document.createElement("div");
+    p.className = "paper " + cls;
+    build(p);
+    modal.appendChild(p);
+}
 
 function fx(e: Effects): string {
     const p: string[] = [];
@@ -38,6 +50,8 @@ export function openLetter(): void {
         b.textContent = o.label;
         const e = fx(o.effects);
         if (e) { const s = document.createElement("span"); s.className = "eff"; s.textContent = e; b.appendChild(s); }
+        // cadeau de la famille : on précise qu'il sera rangé dans le registre
+        if (o.keep) { const s = document.createElement("span"); s.className = "eff"; s.textContent = "gardé dans le registre, chapitre Souvenirs"; b.appendChild(s); }
         // choix impossible : on l'indique, avec la raison (pas assez de roubles)
         if (o.effects.roubles && state.roubles + o.effects.roubles < 0) {
             b.disabled = true;

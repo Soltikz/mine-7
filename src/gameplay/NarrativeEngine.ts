@@ -14,6 +14,8 @@ export interface LetterOption {
     act?: () => void;
     /** Option grisée tant que cette condition est fausse. */
     can?: () => boolean;
+    /** Cadeau de la famille gardé en souvenir (clé de data/ExtraTexts.ts, rangé au chapitre « Souvenirs » du registre). */
+    keep?: string;
 }
 export interface Letter {
     /** kind : family (famille), directive (Parti) ou secret (réseau d'opposition, à brûler après lecture). */
@@ -97,6 +99,7 @@ export function resolveLetter(i: number): void {
     queue.shift();
     applyEffects(opt.effects);
     opt.act?.();
+    if (opt.keep && !state.keepsakes.includes(opt.keep)) { state.keepsakes.push(opt.keep); bus.emit("KEEPSAKE", opt.keep); }
     // une lettre annonçant une inspection : l'inspecteur arrive bientôt (voir Inspection.ts)
     if (l.id === "inspecteur") bus.emit("INSPECTION_SOON");
     bus.emit("LETTER_CHANGED");

@@ -1,4 +1,4 @@
-import { Color3, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
+import { Color3, type Material, type Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
 import { scene } from "./MineScene.ts";
 import { oreMat, RAIL_Z, mat, trackZ } from "./EnvironmentBuilder.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
@@ -13,6 +13,10 @@ export interface OreNode {
     chunks: TransformNode[]; glow: TransformNode;
     /** Tressaillement après un coup (1 juste après, puis décroît vers 0). */
     kick: number;
+    /** Minerai de mauvaise qualité (gris, terne) : chaque coup rapporte moitié moins. */
+    poor: boolean;
+    /** Cristaux du gisement, pour changer leur matériau quand il repousse (riche ou pauvre). */
+    crystals: { mesh: Mesh; good: Material }[];
 }
 export const nodes: OreNode[] = [];
 const MAX_HP = 14;
@@ -23,6 +27,18 @@ export const ZONE_RICH = [1, 1.5, 1.5, 2, 2.5];
 export const isUranium = (zone: number): boolean => zone >= 3;
 const uraniumMat = mat("uranium", "#7dff6a", { emissive: new Color3(0.25, 0.9, 0.2) });
 const RESPAWN = 30;
+/* Minerai de mauvaise qualité : gris, sans éclat, il rapporte moitié moins par coup.
+   Il est courant dans la première galerie (1 gisement sur 3) et très rare dans les galeries rouvertes (1 sur 25).
+   Le tirage est refait chaque fois que le gisement repousse. */
+const poorMat = mat("poorOre", "#6d6a66", { spec: 0.05 });
+const POOR_CHANCE = (zone: number): number => (zone === 0 ? 0.33 : 0.04);
+/** Coefficient de rendement d'un gisement (moitié moins pour le minerai pauvre). */
+export const nodeYield = (id: number): number => (nodes[id]?.poor ? 0.5 : 1);
+function setPoor(n: OreNode, poor: boolean): void {
+    n.poor = poor;
+    for (const c of n.crystals) c.mesh.material = poor ? poorMat : c.good;
+    n.glow.getChildMeshes().forEach(m => m.visibility = poor ? 0.35 : 1);   // halo très faible : il brille moins
+}
 const veinGlow = mat("veinGlow", "#ffb060", { emissive: new Color3(0.9, 0.45, 0.15) });
 veinGlow.alpha = 0.16;
 veinGlow.disableLighting = true;
@@ -44,6 +60,7 @@ while (made < Z.nodeCount && guard++ < 800) {
     root.position.set(x, 0, z);
     root.rotation.y = r() * 6.28;
     const chunks: TransformNode[] = [];
+    const crystals: OreNode["crystals"] = [];
     root.position.y = floorHeight(x, z);
     // socle de roche
     for (let i = 0; i < 3; i++) {
@@ -64,6 +81,7 @@ while (made < Z.nodeCount && guard++ < 800) {
         c.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8);
         c.isPickable = false;
         chunks.push(c);
+        crystals.push({ mesh: c, good: c.material! });
     }
     // halo chaud : fait ressortir le gisement dans l'ombre
     const glow = new TransformNode("nodeGlow", scene);
@@ -77,7 +95,9 @@ while (made < Z.nodeCount && guard++ < 800) {
     made++;
     root.setEnabled(zoneOpen(Z.id));
     const hp = Math.round(MAX_HP * ZONE_RICH[Z.id]);
-    nodes.push({ id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0 });
+    const node: OreNode = { id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0, poor: false, crystals };
+    setPoor(node, r() < POOR_CHANCE(Z.id));
+    nodes.push(node);
 }
 }
 
@@ -110,7 +130,7 @@ export function updateNodes(dt: number): void {
         }
         if (n.hp <= 0) {
             n.timer -= dt;
-            if (n.timer <= 0) { n.max = Math.round((MAX_HP + 3 * state.lv.rich) * ZONE_RICH[n.zone]); n.hp = n.max; setLook(n); }
+            if (n.timer <= 0) { n.max = Math.round((MAX_HP + 3 * state.lv.rich) * ZONE_RICH[n.zone]); n.hp = n.max; setPoor(n, Math.random() < POOR_CHANCE(n.zone)); setLook(n); }
         } else if (n.hp < n.max) setLook(n);
     }
 }

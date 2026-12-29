@@ -26,8 +26,8 @@ function expectedRate(): number {
     return Math.min(manual + machines, convoy);
 }
 
-/** Lance le Plan numéro n. */
-function startPlan(n: number): void {
+/** Lance le Plan numéro n. quiet : sans le grand message (le rapport de fin de Plan annonce déjà le suivant). */
+function startPlan(n: number, quiet = false): void {
     const dur = n === 0 ? FIRST_DUR : DUR;
     const prev = state.plan;
     // débit à viser : pour le premier Plan, une estimation d'après l'équipement ; ensuite, le débit réellement
@@ -46,7 +46,8 @@ function startPlan(n: number): void {
     state.warned = state.warned.filter(w => w !== "plan60");
     // pas de lettre (le courrier débordait) : un simple message, et l'affiche du mur se met à jour
     // grand message : ce qu'est un Plan, et où le suivre (case « Plan du Parti » en haut de l'écran)
-    if (n === 0) notice("Premier Plan du Parti", `Le Parti exige ${goal} minerais livrés en ${Math.round(dur / 60)} minutes. Suivez le compteur en haut de l'écran.`, "info", 6);
+    if (quiet) { /* rien : voir le rapport */ }
+    else if (n === 0) notice("Premier Plan du Parti", `Le Parti exige ${goal} minerais livrés en ${Math.round(dur / 60)} minutes. Suivez le compteur en haut de l'écran.`, "info", 6);
     else notice(`Plan n°${n + 1} sur ${PLAN_COUNT}`, `Nouveau quota : ${goal} minerais en ${Math.round(dur / 60 * 10) / 10} minutes.`, "info", 5);
     bus.emit("PLAN_CHANGED");
 }
@@ -61,17 +62,28 @@ bus.on("DELIVERED", (p) => {
     bus.emit("PLAN_CHANGED");
 });
 
+/** Ce que montre le rapport de fin de Plan (ui/PlanReport.ts). */
+export interface PlanReport {
+    n: number; ok: boolean; goal: number; done: number; used: number; left: number;
+    prime: number; bonus: number; failed: number; next: { goal: number; dur: number } | null;
+}
+
 function planSuccess(): void {
     const n = state.plan.n;
     state.plansOk++;
     const prime = Math.round(state.plan.goal * 0.4);
-    applyEffects({ roubles: prime, suspicion: -6 });
+    // prime d'avance : quota rempli avec plus d'un tiers du temps restant
+    const bonus = state.plan.left > state.plan.dur / 3 ? Math.round(prime * 0.25) : 0;
+    applyEffects({ roubles: prime + bonus, suspicion: -6 });
     bus.emit("PLAN_RESULT", true);
-    notice(`Plan n°${n + 1} rempli !`, `Le Parti est satisfait. Prime : +${prime} ₽.`, "info", 4.5);
     // stock de dynamite vide : le Parti en renvoie une caisse (sinon la mission « dynamite » du réseau serait impossible)
     if (state.dynamite === 0) { state.dynamite = 1; bus.emit("DYNAMITE_SENT", 1); }
+    const rep: PlanReport = { n, ok: true, goal: state.plan.goal, done: state.plan.done, used: state.plan.dur - state.plan.left,
+        left: state.plan.left, prime, bonus, failed: state.plansFailed, next: null };
     if (n + 1 >= PLAN_COUNT) { finishPlans(); return; }
-    startPlan(n + 1);
+    startPlan(n + 1, true);
+    rep.next = { goal: state.plan.goal, dur: state.plan.dur };
+    bus.emit("PLAN_REPORT", rep);
 }
 
 function planFailed(): void {
@@ -81,9 +93,12 @@ function planFailed(): void {
     bus.emit("PLAN_RESULT", false);
     if (state.ending) return;
     if (state.plansFailed >= 3) { end("goulag_plan"); return; }
-    notice(`Plan n°${n + 1} raté`, `${state.plan.done} / ${state.plan.goal} livrés. Le Parti note votre retard : ${state.plansFailed} / 3. À 3, c'est l'arrestation.`, "warn", 6);
+    const rep: PlanReport = { n, ok: false, goal: state.plan.goal, done: state.plan.done, used: state.plan.dur, left: 0,
+        prime: 0, bonus: 0, failed: state.plansFailed, next: null };
     if (n + 1 >= PLAN_COUNT) { finishPlans(); return; }
-    startPlan(n + 1);
+    startPlan(n + 1, true);
+    rep.next = { goal: state.plan.goal, dur: state.plan.dur };
+    bus.emit("PLAN_REPORT", rep);
 }
 
 /** Tous les Plans sont passés : décoration (si le dossier est propre), sinon arrestation. */

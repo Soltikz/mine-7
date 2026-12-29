@@ -65,6 +65,14 @@ export interface State {
     introSeen: boolean;
     /** Étape du tutoriel du Parti (0 = début, 99 = terminé). */
     tutoStep: number;
+    /** Accidents : nombre de coups encore nécessaires pour remettre le wagon sur les rails / réparer l'extracteur (0 = tout va bien). */
+    wagonDerailed: number; machineBroken: number;
+    /** Souvenirs trouvés (objets cachés dans les décombres, cadeaux de la famille), dans l'ordre où on les a eus. */
+    keepsakes: string[];
+    /** Tas de décombres déjà déblayés (numéros). */
+    debrisDone: number[];
+    /** La radio du bureau est allumée. */
+    radioOn: boolean;
 }
 
 const KEY = "mine7.spec.v3";       // v3 : plus de jours, Plans et réseau (les anciennes sauvegardes repartent de zéro)
@@ -81,6 +89,7 @@ const fresh = (): State => ({
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,
     tutoStep: 0,
+    wagonDerailed: 0, machineBroken: 0, keepsakes: [], debrisDone: [], radioOn: true,
 });
 
 export let state: State = load();
@@ -181,6 +190,8 @@ export function dispatch(): boolean {
     if (state.ending || state.cartBusy) return false;
     if (state.riding) { return false; }
     if (state.currentOre < 1) { return false; }
+    // un wagon déraillé bloque le départ (voir gameplay/Accidents.ts)
+    if (state.wagonDerailed > 0) { bus.emit("NOTICE", { t: "Un wagon a déraillé", s: "Remettez-le sur les rails (cliquez sur le wagon) avant d'envoyer le convoi.", kind: "warn" }); return false; }
     state.cartBusy = true;
     bus.emit("TRIGGER_DISPATCH");
     return true;
@@ -260,7 +271,7 @@ export function tick(dt: number): void {
     if (state.ending) return;
     state.playTime += dt;
     // l'extracteur automatique remplit sa trémie
-    if (state.lv.drill > 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
+    if (state.lv.drill > 0 && state.machineBroken === 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
     // brigade de choc : des ouvriers remplissent le sac du contremaître
     if (state.packRate > 0) state.pack = Math.min(state.packCap, state.pack + state.packRate * dt);
     saveT += dt;
