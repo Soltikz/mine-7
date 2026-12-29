@@ -439,8 +439,8 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
     const s = spotFor(kind, id);
     let tx = kind === "node" ? nodes[id].pos.x : point ? point.x : s.look[0];
     let tz = kind === "node" ? nodes[id].pos.z : point ? point.z : s.look[1];
-    // wagons et extracteur sont de gros objets : on ne mesure pas la distance jusqu'au point cliqué (qui peut être
-    // sur la face d'en face, à 2 m de plus), mais jusqu'au bord de l'objet le plus proche du mineur
+    // wagons et extracteur sont de gros objets : main.ts donne déjà le point de l'objet le plus proche du mineur ;
+    // on accorde en plus une marge (0,9 m en x, 0,7 m en z) pour que le joueur n'ait pas à se coller à la caisse
     if (point && (kind === "cart" || kind === "seat" || kind === "extractor")) {
         const cl = (v: number, a: number) => Math.max(-a, Math.min(a, v));
         tx = point.x + cl(root.position.x - point.x, 0.9);

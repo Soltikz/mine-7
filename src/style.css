@@ -137,7 +137,10 @@ body.intro #hud, body.intro #tuto { opacity: 0; }
 @keyframes boxPop { 0% { transform: scale(1); } 35% { transform: scale(1.08); box-shadow: 0 0 18px rgba(224,176,74,.6); } 100% { transform: scale(1); } }
 
 /* lettre du réseau d'opposition : papier quadrillé, encre bleue, écriture pressée */
-.paper.secret { background: #ece6d6 repeating-linear-gradient(0deg, transparent 0 22px, rgba(60,90,140,.18) 22px 23px),
+/* (la couleur du papier va dans background-color : écrite avant les dégradés, elle rendait toute la règle invalide
+   et la feuille devenait transparente, illisible) */
+.paper.secret { background-color: #ece6d6;
+                background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgba(60,90,140,.18) 22px 23px),
                 repeating-linear-gradient(90deg, transparent 0 22px, rgba(60,90,140,.12) 22px 23px);
                 border-color: #6d6a62; transform: rotate(-0.8deg); }
 .paper.secret h2 { color: #263c6b; font-family: "Segoe Script", "Comic Sans MS", cursive; text-transform: none; }
@@ -190,6 +193,8 @@ body.intro #hud, body.intro #tuto { opacity: 0; }
   padding: 14px 30px 16px; box-shadow: 0 8px 40px #000; transition: opacity .35s, transform .35s; }
 #notice.in { opacity: 1; transform: translate(-50%, 0); }
 #notice[hidden] { display: none; }
+/* une lettre ou un message est ouvert : les annonces passent en bas de l'écran pour ne pas cacher le texte */
+body:has(#modal:not([hidden])) #notice { top: auto; bottom: 4%; }
 #notice b { display: block; font: 30px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #f0d38a; }
 #notice span { display: block; margin-top: 6px; font: 17px Georgia, serif; color: #e8dcc0; }
 #notice.warn { border-top-color: var(--red); } #notice.warn b { color: #ff7a62; }

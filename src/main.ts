@@ -49,6 +49,15 @@ function pickAct(x: number, y: number): { act: string; point: Vector3 | null; id
     if (!hit?.hit || !hit.pickedMesh) return null;
     if (hit.pickedMesh.name === "floor") return { act: "floor", point: hit.pickedPoint, id: 0 };
     const md = hit.pickedMesh.metadata as { act: string; id?: number };
+    // gros objets (wagons, extracteur) : on ne garde pas l'endroit cliqué (qui peut être au bout opposé du wagon)
+    // mais le point de l'objet le plus proche du mineur ; la portée se mesure donc depuis le bord le plus proche
+    if (md.act === "cart" || md.act === "seat" || md.act === "extractor") {
+        const b = hit.pickedMesh.getBoundingInfo().boundingBox, p = charPos();
+        const near = new Vector3(
+            Math.max(b.minimumWorld.x, Math.min(b.maximumWorld.x, p.x)), hit.pickedPoint?.y ?? 0,
+            Math.max(b.minimumWorld.z, Math.min(b.maximumWorld.z, p.z)));
+        return { act: md.act, point: near, id: md.id ?? 0 };
+    }
     return { act: md.act, point: hit.pickedPoint, id: md.id ?? 0 };
 }
 
@@ -241,10 +250,13 @@ function frame(dt: number): void {
     updateCamera(dt);
     updateLights(t, dt);
     updateTutorial(dt);
-    updateNarrative(dt);
-    updatePlan(dt);
-    updateOpposition(dt);
-    updateInspection(dt);
+    // registre ou lettre ouverts : le temps du Plan, l'arrivée des lettres, l'opposition et l'inspection s'arrêtent,
+    // pour que le joueur puisse lire tranquillement sans perdre de temps sur son quota
+    const storyDt = bookOpen() || modalMode() !== "none" ? 0 : dt;
+    updateNarrative(storyDt);
+    updatePlan(storyDt);
+    updateOpposition(storyDt);
+    updateInspection(storyDt);
     updateStoryProps(dt, t);
     updateAudio(dt);
     updateStatusProps(t);
