@@ -233,3 +233,46 @@ body:has(#modal:not([hidden])) #notice { top: auto; bottom: 4%; }
   font: italic 19px Georgia, serif; color: #f1e6cc; text-shadow: 0 2px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity .5s; text-align: center; }
 #thought.on { opacity: 1; }
 #thought::before { content: "— "; color: var(--gold); }
+
+/* ---------- registre des réquisitions : un livre ouvert ----------
+   couverture rouge sombre, deux pages crème, une reliure au milieu, et des onglets de chapitre sur la tranche */
+.book { position: relative; display: grid; grid-template-columns: 1fr 18px 1fr; width: min(940px, 96vw); max-height: 88vh;
+        background: #5a1410; padding: 14px; border-radius: 6px 10px 10px 6px; box-shadow: 0 18px 60px #000, inset 0 0 0 3px #3a0c09;
+        perspective: 1600px; font-family: Georgia, serif; color: var(--ink); }
+.b-page { background-color: #ecdfbf; background-image: linear-gradient(#ecdfbf, #ecdfbf); padding: 26px 28px 30px; overflow: auto;
+          min-height: 460px; position: relative; }
+.b-left { border-radius: 3px 0 0 3px; box-shadow: inset -18px 0 24px -14px rgba(60,40,20,.55); }
+.b-right { border-radius: 0 3px 3px 0; box-shadow: inset 18px 0 24px -14px rgba(60,40,20,.55); transform-origin: left center; }
+/* la page tourne quand on change de chapitre */
+.b-right.flip { animation: bookFlip .45s ease-out; }
+@keyframes bookFlip { from { transform: rotateY(-75deg); filter: brightness(.7); } to { transform: rotateY(0); filter: none; } }
+.b-spine { background: linear-gradient(90deg, #b9a77f, #8c7a55 50%, #b9a77f); }
+.b-head { font: 22px Impact, sans-serif; letter-spacing: 2px; text-transform: uppercase; color: #6b1d16; border-bottom: 2px solid #6b1d16; padding-bottom: 6px; }
+.b-money { font-size: 14px; font-style: italic; opacity: .8; margin: 6px 0 18px; }
+.b-card h2 { margin: 2px 0 2px; font: 28px Impact, sans-serif; letter-spacing: 1px; color: #2a2018; }
+.b-chap { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #6b1d16; }
+.b-lvl { font-size: 14px; opacity: .75; margin-bottom: 8px; }
+.b-card p { font-size: 17px; line-height: 1.55; margin: 8px 0 14px; }
+.b-lock { font-size: 14px; color: #8a2016; font-style: italic; margin: -4px 0 12px; }
+.b-buy { display: block; width: 100%; padding: 12px; background: var(--red); color: #fff; border: 0; font: 19px Impact, sans-serif;
+         letter-spacing: 2px; text-transform: uppercase; cursor: pointer; }
+.b-buy:hover:not(:disabled) { background: #d2362b; }
+.b-buy:disabled { background: #9b8f78; cursor: default; }
+.b-stamp { position: absolute; right: 22px; bottom: 16px; border: 3px solid rgba(179,38,30,.6); color: rgba(179,38,30,.65);
+           font: 15px Impact, sans-serif; letter-spacing: 2px; padding: 2px 10px; transform: rotate(-9deg); text-transform: uppercase; }
+.b-right h3 { margin: 0; font: 24px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #6b1d16; }
+.b-intro { font-style: italic; font-size: 14px; opacity: .8; margin: 2px 0 14px; }
+.b-item { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px;
+          background: transparent; border: 0; border-bottom: 1px dashed #a8956b; font: 16px Georgia, serif; color: var(--ink); cursor: pointer; }
+.b-item:hover { background: rgba(107,29,22,.08); }
+.b-item.on { background: rgba(107,29,22,.15); border-left: 4px solid #6b1d16; }
+.b-item.can .b-price { color: #1f6b2a; font-weight: bold; }
+.b-name { font-weight: bold; }
+.b-price { text-align: right; }
+.b-sub { grid-column: 1 / -1; font-size: 13px; opacity: .7; }
+/* onglets de chapitre : des marque-pages qui dépassent du haut du livre */
+.b-tabs { position: absolute; top: -30px; right: 40px; display: flex; gap: 6px; }
+.b-tab { width: 46px; height: 34px; border: 0; border-radius: 4px 4px 0 0; background: #7d2a22; color: #f1e2bd; font: 17px Impact, sans-serif; cursor: pointer; }
+.b-tab.on { background: #ecdfbf; color: #6b1d16; }
+.b-close { position: absolute; top: 4px; right: 8px; background: none; border: 0; color: #f1e2bd; font-size: 26px; cursor: pointer; }
+@media (max-width: 700px) { .book { grid-template-columns: 1fr; } .b-spine { display: none; } .b-page { min-height: 0; } }

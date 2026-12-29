@@ -135,7 +135,8 @@ export function recompute(): void {
     state.cartCapacity = (10 + 4 * l.planks) * (1 + l.bin);
     state.extractorCap = 2 * state.cartCapacity;
     state.cartSpeed = 1 + 0.25 * l.loco;
-    state.autoLeverUnlocked = l.relay > 0;
+    // (l'ancien « convoi automatique » est remplacé par le wagonnet de l'extracteur, qui a sa propre voie : scene/Tram.ts)
+    state.autoLeverUnlocked = false;
     state.oreValue = 2 + 0.5 * l.sort;
 }
 recompute();
@@ -262,11 +263,6 @@ export function tick(dt: number): void {
     if (state.lv.drill > 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
     // brigade de choc : des ouvriers remplissent le sac du contremaître
     if (state.packRate > 0) state.pack = Math.min(state.packCap, state.pack + state.packRate * dt);
-    // convoi automatique : le wagon va chercher le minerai à l'extracteur puis l'envoie directement
-    if (state.autoLeverUnlocked && state.lv.drill > 0 && !state.cartBusy && !state.riding && state.extractorOre >= Math.min(state.extractorCap, state.cartCapacity - state.currentOre) && state.extractorOre >= 1) {
-        state.cartBusy = true;
-        bus.emit("TRIGGER_FETCH");
-    }
     saveT += dt;
     if (saveT > 5) { saveT = 0; save(); }
 }

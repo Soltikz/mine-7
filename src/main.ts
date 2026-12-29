@@ -10,6 +10,7 @@ import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
 import { bookMesh, letterMesh, miningBurst, RAIL_Z } from "./scene/EnvironmentBuilder.ts";
 import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
+import { updateTram } from "./scene/Tram.ts";
 import { canBlast, placeCharge, plugSpot, updateZones, ZONES } from "./scene/Zones.ts";
 import { cartState, cartX, endDrive, nearSeat, startDrive, trainStopped, updateCart } from "./scene/CartController.ts";
 import { updateCamera } from "./scene/FollowCamera.ts";
@@ -235,7 +236,7 @@ function frame(dt: number): void {
     // pause : plus rien n'avance (l'image reste affichée derrière le menu)
     if (paused()) return;
     // présentation d'un achat : la caméra montre la machine, le décor s'anime, le reste du jeu attend
-    if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
+    if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
     holdMining();
     hints();
     updateThoughts(dt);
@@ -245,6 +246,7 @@ function frame(dt: number): void {
     updateNodes(dt);
     updateZones(dt, t);
     updateExtractor(dt, t);
+    updateTram(dt);
     updateModels(dt, t);
     setPackFill(state.pack / state.packCap);
     updateCamera(dt);

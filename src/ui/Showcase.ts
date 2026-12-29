@@ -8,6 +8,7 @@ import { EXTR_X, RAIL_Z } from "../scene/EnvironmentBuilder.ts";
 import type { UpgradeId } from "../gameplay/Upgrades.ts";
 import { closeBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
+import { tramView } from "../scene/Tram.ts";
 import { notice } from "./Notice.ts";
 
 /* Présentation d'un achat : juste après une réquisition au registre, la caméra va montrer pendant
@@ -15,17 +16,17 @@ import { notice } from "./Notice.ts";
    avec un grand message qui explique à quoi ça sert. Le joueur n'a rien à faire ; il reprend la main ensuite.
    Pendant la présentation, la partie est en pause (main.ts n'appelle que updateShowcase et le décor). */
 
-type Where = "miner" | "cart" | "extractor";
+type Where = "miner" | "cart" | "extractor" | "tram";
 /** Pour chaque achat : ce que la caméra montre, et l'explication. */
 const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     pick: { where: "miner", title: "Pioche en acier trempé", text: "Chaque coup de pioche rapporte un minerai de plus." },
     auto: { where: "miner", title: "Marteau-piqueur", text: "Restez immobile à côté d'un gisement : le mineur frappe tout seul, sans cliquer." },
     sack: { where: "miner", title: "Sac à dos renforcé", text: "Votre sac contient plus de minerai avant d'être plein." },
-    drill: { where: "extractor", title: "Extracteur automatique", text: "Installé tout au fond de la galerie : il extrait le minerai tout seul. Venez vider sa trémie (clic), ou achetez le convoi automatique." },
+    drill: { where: "extractor", title: "Extracteur automatique", text: "Installé tout au fond de la galerie : il extrait le minerai tout seul. Venez vider sa trémie (clic), ou achetez le wagonnet qui apporte son minerai au convoi." },
     bin: { where: "cart", title: "Un wagon de plus", text: "Le convoi emporte plus de minerai à chaque voyage." },
     planks: { where: "cart", title: "Rehausses en planches", text: "Chaque wagon contient 4 minerais de plus." },
     loco: { where: "cart", title: "Locotracteur électrique", text: "Le convoi roule plus vite : les livraisons reviennent plus tôt." },
-    relay: { where: "extractor", title: "Convoi automatique", text: "Le convoi va tout seul chercher le minerai de l'extracteur, puis part livrer." },
+    relay: { where: "tram", title: "Wagonnet de l'extracteur", text: "Sur son rail au plafond, la benne apporte seule le minerai de l'extracteur et le vide dans votre convoi à quai. Le levier reste à vous." },
     sort: { where: "cart", title: "Triage du minerai", text: "Le minerai trié est payé plus cher à chaque livraison." },
     boots: { where: "miner", title: "Bottes cloutées", text: "Le mineur marche plus vite." },
     rich: { where: "miner", title: "Prospection géologique", text: "Les gisements donnent plus de minerai et repoussent plus vite." },
@@ -74,6 +75,7 @@ export const showcaseActive = (): boolean => t >= 0;
 /** Point regardé pour chaque cas (le mineur, le convoi à quai, l'extracteur au fond). */
 function where(w: Where): Vector3 {
     if (w === "extractor") return new Vector3(EXTR_X, 1.3, RAIL_Z);
+    if (w === "tram") return tramView();
     if (w === "cart") return new Vector3(cartX() - 1.5, 0.9, RAIL_Z);
     const p = charPos();
     return new Vector3(p.x, p.y + 1.1, p.z);
