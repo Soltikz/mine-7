@@ -4,8 +4,6 @@ import { camera, scene } from "./MineScene.ts";
 import { box, EXTR_X, ironMat, mat, oreMat, RAIL_Z, woodMat, trackZ } from "./EnvironmentBuilder.ts";
 import { cartX, seatPose, seatX } from "./CartController.ts";
 import { nodeDepleted, nodes } from "./Nodes.ts";
-import { modalMode } from "../ui/LetterModal.ts";
-import { bookOpen } from "../ui/UpgradeModal.ts";
 import { floorHeight } from "./Cave.ts";
 import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
@@ -536,7 +534,6 @@ export function updateCharacter(dt: number): void {
     shadowBlob.position.set(root.position.x, root.position.y + 0.03, root.position.z);
     root.position.y += (floorHeight(root.position.x, root.position.z) - root.position.y) * Math.min(1, dt * 14);
 
-    autoStrike(dt, moving);
     // fondu du geste à deux mains : le poids monte pendant un coup de pioche (ou quand il est figé), redescend sinon
     const wantSwing = (anim?.kind === "swing") || frozen !== null;
     blendW = wantSwing ? Math.min(1, blendW + dt / BLEND_IN) : Math.max(0, blendW - dt / BLEND_OUT);
@@ -568,23 +565,8 @@ export function updateCharacter(dt: number): void {
     }
 }
 
-/* Marteau-piqueur (« autoclicker » acheté au registre) : quand le mineur est arrêté près d'un gisement,
-   il donne un coup tout seul toutes les state.autoClick secondes. Il ne se déplace jamais tout seul. */
-let autoT = 0;
-function autoStrike(dt: number, moving: boolean): void {
-    if (state.autoClick <= 0 || moving || modalMode() !== "none" || bookOpen() || state.pack >= state.packCap) { autoT = 0; return; }
-    // gisement le plus proche à portée (visible et pas épuisé)
-    let best = -1, bd = REACH;
-    nodes.forEach((n, i) => {
-        if (!n.root.isEnabled() || nodeDepleted(i)) return;
-        const d = Math.hypot(root.position.x - n.pos.x, root.position.z - n.pos.z);
-        if (d <= bd) { bd = d; best = i; }
-    });
-    if (best < 0) { autoT = 0; return; }
-    autoT += dt;
-    // l'attente compte aussi pendant le geste : un coup part bien toutes les state.autoClick secondes
-    if (autoT >= state.autoClick && !anim) { autoT = 0; goAct("node", null, best); }
-}
+/* (Le marteau-piqueur ne frappe plus tout seul quand le mineur est arrêté : il permet maintenant
+   de piocher en continu en restant appuyé sur le clic ou sur Espace, voir holdMining dans main.ts.) */
 
 function fire(): void {
     // un seul geste par clic : on ignore la demande de répétition renvoyée par le jeu

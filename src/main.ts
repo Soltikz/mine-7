@@ -139,18 +139,24 @@ function useProp(id: number): void {
     else if (id === trapId) repairWagon();
 }
 
-/* Piocher en restant appuyé : tant que le bouton de la souris (sur un gisement) ou la touche Espace
-   reste enfoncé, un nouveau coup part dès que le précédent est fini (voir holdMining dans frame). */
+/* Piocher : de base, un clic (ou un appui sur Espace) = un coup de pioche.
+   Avec le marteau-piqueur (acheté au registre), on peut rester appuyé : un coup part tout seul
+   toutes les state.autoClick secondes, tant que le bouton ou Espace reste enfoncé (voir holdMining). */
 let holdNode = -1;          // gisement visé par le clic maintenu (-1 : aucun)
 let spaceHeld = false;      // touche Espace enfoncée
+let holdT = 0;              // temps écoulé depuis le dernier coup donné en restant appuyé
 function canPlay(): boolean { return !introActive() && !endingActive() && !paused() && !showcaseActive() && modalMode() === "none" && !bookOpen(); }
 /** Coup de pioche sur le gisement id, avec le message « sac plein » si besoin. */
 function mineNode(id: number): void {
     if (state.pack >= state.packCap) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return; }
     interact("node", null, id);
 }
-function holdMining(): void {
-    if (!canPlay() || acting()) return;
+function holdMining(dt: number): void {
+    // sans marteau-piqueur, rester appuyé ne fait rien de plus : il faut recliquer
+    if (state.lv.auto < 1 || (holdNode < 0 && !spaceHeld)) { holdT = 0; return; }
+    holdT += dt;
+    if (!canPlay() || acting() || holdT < state.autoClick) return;
+    holdT = 0;
     if (holdNode >= 0 && !nodeDepleted(holdNode)) mineNode(holdNode);
     else if (spaceHeld) { const n = nearestNode(); if (n >= 0) mineNode(n); }
 }
@@ -162,7 +168,7 @@ canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || !canPlay()) return;
     // un gisement sous la souris : le premier coup part tout de suite, les suivants tant qu'on reste appuyé
     const r = pickAct(e.offsetX, e.offsetY);
-    if (r?.act === "node") { holdNode = r.id; mineNode(r.id); }
+    if (r?.act === "node") { holdNode = r.id; holdT = 0; mineNode(r.id); }
 });
 window.addEventListener("pointerup", () => { holdNode = -1; });
 canvas.addEventListener("pointerup", (e) => {
@@ -193,9 +199,9 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Space") {
         e.preventDefault();
         if (e.repeat) return;
-        // Espace : pioche s'il y a un gisement à portée (en continu tant qu'on reste appuyé), sinon tire le levier
+        // Espace : pioche s'il y a un gisement à portée (en continu si on a le marteau-piqueur), sinon tire le levier
         const n = nearestNode();
-        if (n >= 0) { spaceHeld = true; mineNode(n); }
+        if (n >= 0) { spaceHeld = true; holdT = 0; mineNode(n); }
         else goAct("lever", null);
     }
     else if (e.code === "KeyB") { if (bookOpen()) closeBook(); else openBook(); }
@@ -237,7 +243,7 @@ function frame(dt: number): void {
     if (paused()) return;
     // présentation d'un achat : la caméra montre la machine, le décor s'anime, le reste du jeu attend
     if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
-    holdMining();
+    holdMining(dt);
     hints();
     updateThoughts(dt);
     tick(dt);

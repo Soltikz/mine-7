@@ -20,7 +20,7 @@ type Where = "miner" | "cart" | "extractor" | "tram";
 /** Pour chaque achat : ce que la caméra montre, et l'explication. */
 const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     pick: { where: "miner", title: "Pioche en acier trempé", text: "Chaque coup de pioche rapporte un minerai de plus." },
-    auto: { where: "miner", title: "Marteau-piqueur", text: "Restez immobile à côté d'un gisement : le mineur frappe tout seul, sans cliquer." },
+    auto: { where: "miner", title: "Marteau-piqueur", text: "Restez appuyé sur le clic ou sur Espace : le mineur pioche en continu, sans recliquer." },
     sack: { where: "miner", title: "Sac à dos renforcé", text: "Votre sac contient plus de minerai avant d'être plein." },
     drill: { where: "extractor", title: "Extracteur automatique", text: "Installé tout au fond de la galerie : il extrait le minerai tout seul. Venez vider sa trémie (clic), ou achetez le wagonnet qui apporte son minerai au convoi." },
     bin: { where: "cart", title: "Un wagon de plus", text: "Le convoi emporte plus de minerai à chaque voyage." },
