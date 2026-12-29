@@ -1,4 +1,4 @@
-:root { --paper:#d8c7a0; --ink:#2a2018; --red:#b3261e; --gold:#e0b04a; --dark:rgba(16,12,10,.86); font-family: "Segoe UI", system-ui, sans-serif; }
+:root { color-scheme: only light; --paper:#d8c7a0; --ink:#2a2018; --red:#b3261e; --gold:#e0b04a; --dark:rgba(16,12,10,.86); font-family: "Segoe UI", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #060504; color: #eee3cc; overflow: hidden; }
 #c { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
@@ -139,9 +139,12 @@ body.intro #hud, body.intro #tuto { opacity: 0; }
 /* lettre du réseau d'opposition : papier quadrillé, encre bleue, écriture pressée */
 /* (la couleur du papier va dans background-color : écrite avant les dégradés, elle rendait toute la règle invalide
    et la feuille devenait transparente, illisible) */
+/* le papier est aussi peint en dernière couche d'image (linear-gradient uni) : certains navigateurs ou extensions
+   en « mode sombre » remplacent la couleur de fond par du noir, ce qui rendait l'encre bleue illisible */
 .paper.secret { background-color: #ece6d6;
                 background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgba(60,90,140,.18) 22px 23px),
-                repeating-linear-gradient(90deg, transparent 0 22px, rgba(60,90,140,.12) 22px 23px);
+                repeating-linear-gradient(90deg, transparent 0 22px, rgba(60,90,140,.12) 22px 23px),
+                linear-gradient(#ece6d6, #ece6d6);
                 border-color: #6d6a62; transform: rotate(-0.8deg); }
 .paper.secret h2 { color: #263c6b; font-family: "Segoe Script", "Comic Sans MS", cursive; text-transform: none; }
 .paper.secret p { font-family: "Segoe Script", "Comic Sans MS", cursive; color: #1d2c52; }

@@ -183,7 +183,8 @@ darkMat.disableLighting = true;
     // le trou dans la roche (une plaque noire contre la paroi)
     const hole = MeshBuilder.CreatePlane("hideHole", { width: 1.5, height: 1.8 }, scene);
     hole.material = darkMat; hole.parent = hideRoot;
-    hole.position.set(0, 0.92, -0.32); hole.rotation.y = Math.PI;
+    // le trou est assez profond (45 cm derrière les planches) pour que son contenu ne traverse pas les planches
+    hole.position.set(0, 0.92, -0.45); hole.rotation.y = Math.PI;
     hole.metadata = { act: "prop", id: hideoutId };
     // encadrement en rondins
     box("hideBeam", 0.14, 1.95, 0.14, woodDarkMat, -0.82, 0.97, -0.2, hideRoot);
@@ -201,7 +202,7 @@ for (let i = 0; i < 4; i++) {
 box("hideBar", 1.6, 0.1, 0.06, woodDarkMat, 0, 1.3, 0.04, planks).metadata = { act: "prop", id: hideoutId };
 // ce que contient la planque
 const fugitive = new TransformNode("fugitive", scene);
-fugitive.parent = hideRoot; fugitive.position.set(-0.25, 0, -0.18);
+fugitive.parent = hideRoot; fugitive.position.set(-0.25, 0, -0.3);
 {
     const coat = mat("fugitiveCoat", "#2c2a26", {});
     const body = MeshBuilder.CreateCylinder("fugBody", { diameterTop: 0.34, diameterBottom: 0.5, height: 0.75, tessellation: 10 }, scene);
@@ -215,12 +216,13 @@ const orePile: Mesh[] = [];
 for (let i = 0; i < 8; i++) {
     const l = rockLump(0.16, 2, 900 + i, 0.75);
     l.material = oreMat; l.parent = hideRoot;
-    l.position.set(0.2 + (i % 4) * 0.14, 0.12 + Math.floor(i / 4) * 0.12, -0.15 + ((i * 7) % 3) * 0.05);
+    // tas de minerai bien en retrait (z ≤ -0,18) : avant, les blocs dépassaient à travers les planches fermées
+    l.position.set(0.2 + (i % 4) * 0.14, 0.12 + Math.floor(i / 4) * 0.12, -0.3 + ((i * 7) % 3) * 0.06);
     l.isPickable = false;
     orePile.push(l);
 }
-const dynCrate = box("dynCrate", 0.45, 0.3, 0.32, redMat, 0.35, 0.16, -0.12, hideRoot);
-box("dynLabel", 0.2, 0.12, 0.01, mat("dynLabel", "#e8d8a8", {}), 0, 0.02, 0.165, dynCrate);
+const dynCrate = box("dynCrate", 0.45, 0.3, 0.26, redMat, 0.35, 0.16, -0.24, hideRoot);
+box("dynLabel", 0.2, 0.12, 0.01, mat("dynLabel", "#e8d8a8", {}), 0, 0.02, 0.135, dynCrate);
 let openK = 0;                               // ouverture des planches animée (0 fermé, 1 ouvert)
 
 /* ---------- inspecteur et second agent du Comité ----------
