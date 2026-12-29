@@ -16,7 +16,8 @@ export interface UpgradeDef {
 export const UPGRADES: UpgradeDef[] = [
     { id: "pick", chap: 1, name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${2 + l})` },
     // « autoclicker » : arrêté près d'un gisement, le mineur frappe tout seul ; chaque niveau raccourcit l'attente
-    { id: "auto", chap: 1, name: "Marteau-piqueur", base: 35, growth: 1.75, max: 8, desc: l => l ? `Restez appuyé sur le clic (ou Espace) : le mineur pioche en continu, 1 coup toutes les ${autoInterval(l).toFixed(2)} s` : "Débloque le minage en continu : restez appuyé sur le clic ou sur Espace au lieu de cliquer à chaque coup" },
+    // achat unique (pas de niveaux) : il débloque le minage en restant appuyé
+    { id: "auto", chap: 1, name: "Marteau-piqueur", base: 60, growth: 1, max: 1, desc: l => l ? "Acquis : restez appuyé sur le clic (ou Espace) pour piocher en continu, 1 coup par seconde" : "Achat unique : restez appuyé sur le clic ou sur Espace pour piocher en continu, au lieu de cliquer à chaque coup" },
     { id: "sack", chap: 1, name: "Sac à dos renforcé", base: 20, growth: 1.5, max: 20, desc: l => `+5 de capacité (actuel : ${15 + 5 * l})` },
     { id: "drill", chap: 3, name: "Extracteur automatique", base: 40, growth: 1.6, max: 20, desc: l => l ? `Extrait ${(0.5 * l).toFixed(1)} minerai/s dans sa trémie` : "Installe au fond de la mine une machine qui extrait seule" },
     { id: "bin", chap: 2, name: "Wagon de minerai supplémentaire", base: 45, growth: 2.1, max: 4, desc: l => `+1 wagon de 10 minerais (convoi actuel : ${l + 1} wagon${l ? "s" : ""}, ${10 * (l + 1)} minerais)` },
@@ -33,9 +34,8 @@ export const UPGRADES: UpgradeDef[] = [
     { id: "brigade", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
 ];
 
-/** Temps entre deux coups automatiques du marteau-piqueur, selon son niveau (0 = pas de marteau-piqueur).
-    Jamais moins de 0,95 s : un coup de pioche dure 0,9 s. */
-export const autoInterval = (level: number): number => (level > 0 ? Math.max(0.95, 1.4 - 0.065 * (level - 1)) : 0);
+/** Temps entre deux coups quand on reste appuyé avec le marteau-piqueur (0 = pas de marteau-piqueur). */
+export const autoInterval = (level: number): number => (level > 0 ? 1 : 0);
 
 /** Les chapitres du registre : titre et petite phrase d'introduction. */
 export const CHAPTERS: { title: string; intro: string }[] = [
