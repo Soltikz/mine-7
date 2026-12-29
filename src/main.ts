@@ -241,6 +241,9 @@ function frame(dt: number): void {
     if (endingActive()) { updateEnding(dt, t); return; }
     // pause : plus rien n'avance (l'image reste affichée derrière le menu)
     if (paused()) return;
+    // registre ou lettre ouverts : tout le jeu s'arrête (Plan, courrier, convoi, extracteur, inspection…) pour qu'on
+    // ait le temps de lire et de choisir ; seuls les lumières et le décor animé continuent, et le HUD suit les achats
+    if (bookOpen() || modalMode() !== "none") { updateModels(dt, t); updateLights(t, dt); updateHUD(); return; }
     // présentation d'un achat : la caméra montre la machine, le décor s'anime, le reste du jeu attend
     if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
     holdMining(dt);
@@ -258,9 +261,8 @@ function frame(dt: number): void {
     updateCamera(dt);
     updateLights(t, dt);
     updateTutorial(dt);
-    // registre ou lettre ouverts : le temps du Plan, l'arrivée des lettres, l'opposition et l'inspection s'arrêtent,
-    // pour que le joueur puisse lire tranquillement sans perdre de temps sur son quota
-    const storyDt = bookOpen() || modalMode() !== "none" ? 0 : dt;
+    // (registre ou lettre ouverts : on ne passe pas ici, le jeu est en pause, voir plus haut)
+    const storyDt = dt;
     updateNarrative(storyDt);
     updatePlan(storyDt);
     updateOpposition(storyDt);
