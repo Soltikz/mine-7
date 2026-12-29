@@ -26,7 +26,7 @@ let nextAmb = 4;                          // temps avant le prochain bruit d'amb
 /** Appelé à chaque image pendant la partie (pas pendant le menu ni la cinématique). */
 export function updateAudio(dt: number): void {
     // vent de fond, plus discret que dans la cinématique (relancé après elle)
-    if (!snd.windRunning()) snd.windStart(0.09);
+    if (!snd.windRunning()) snd.windStart(0.035);
     // pas : un bruit tous les 0,9 m parcourus à pied
     const p = charPos();
     const d = Math.hypot(p.x - lastX, p.z - lastZ);

@@ -14,6 +14,7 @@ import { INTRO_TEXTS as T } from "./IntroTexts.ts";
 import * as snd from "./IntroSound.ts";
 import { closeMenu, openMenu } from "./Menu.ts";
 import { startTutorial } from "./Tutorial.ts";
+import { speak, speaking, stopVoice } from "./Voice.ts";
 
 /* Menu principal et cinématique d'introduction (environ 52 s, jouée à chaque nouvelle partie).
    Elle est filmée dans la vraie mine : la caméra du jeu suit une suite de plans (travellings d'un point à un autre),
@@ -24,7 +25,13 @@ import { startTutorial } from "./Tutorial.ts";
 
 type Cam = { pos: Vector3; tgt: Vector3 };
 interface Shot { start: number; dur: number; from: () => Cam; to: () => Cam }
-interface Cue { at: number; run: () => void; done?: boolean }
+/** wait : ce repère (qui efface un texte) attend que la voix ait fini de le lire et que le joueur ait eu le temps de le lire. */
+interface Cue { at: number; run: () => void; done?: boolean; wait?: boolean }
+/* Temps de lecture : un texte reste au moins « 1,5 s + 55 ms par lettre » à l'écran, et jusqu'à la fin de sa voix.
+   Pendant cette attente, la cinématique se fige (le temps de la cinématique n'avance plus). */
+let readUntil = 0;
+function readTime(text: string): void { readUntil = performance.now() + (1500 + text.length * 55); }
+const holding = (): boolean => speaking() || performance.now() < readUntil;
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const END = 48.5;            // fin du dernier plan (en secondes) : ensuite la caméra rejoint le mineur
@@ -64,6 +71,9 @@ function openLetter(l: { title: string; from: string; text: string; stamp?: stri
     st.textContent = l.stamp ?? "";
     st.classList.remove("on");
     letter.classList.toggle("family", !l.stamp);
+    // lecture à voix haute : l'ordre du Parti (voix officielle) ou la lettre de Nadia
+    speak(l.stamp ? "party" : "nadia", l.text);
+    readTime(l.text);
     show(letter, true);
     snd.paper();
 }
@@ -71,11 +81,14 @@ function openLetter(l: { title: string; from: string; text: string; stamp?: stri
 function say(text: string): void {
     caption.textContent = text;
     show(caption, true);
+    speak("narr", text);
+    readTime(text);
 }
 /** Texte tapé à la machine : une lettre toutes les 70 ms, avec le bruit de frappe. */
 function typeLine(text: string): void {
     const line = document.createElement("div");
     typeEl.appendChild(line);
+    speak("narr", text);
     let i = 0;
     const id = setInterval(() => {
         if (phase !== "play") { clearInterval(id); return; }
@@ -155,30 +168,30 @@ const SHOTS: Shot[] = [
 
 /** Événements datés : textes, sons, effets. */
 const CUES: Cue[] = [
-    { at: 0.0, run: () => snd.windStart() },
+    { at: 0.0, run: () => snd.windStart(0.1) },
     { at: 0.6, run: () => typeLine(T.opening[0]) },
     { at: 2.8, run: () => typeLine(T.opening[1]) },
     { at: 7, run: () => { typeEl.classList.add("out"); } },
     { at: 8.2, run: () => openLetter(T.partyLetter) },
     { at: 11.6, run: () => { $(".i-stamp").classList.add("on"); snd.stamp(); } },
-    { at: 15, run: () => show(letter, false) },
+    { at: 15, run: () => show(letter, false), wait: true },
     { at: 16, run: () => say(T.mine) },
-    { at: 22, run: () => show(caption, false) },
+    { at: 22, run: () => show(caption, false), wait: true },
     { at: 23, run: () => say(T.convoy) },
     { at: 26.3, run: () => snd.clunk() },
     { at: 26.6, run: () => snd.rumble(3.2) },
-    { at: 29.6, run: () => show(caption, false) },
+    { at: 29.6, run: () => show(caption, false), wait: true },
     { at: 30.4, run: () => say(T.upgrades) },
-    { at: 34.6, run: () => show(caption, false) },
+    { at: 34.6, run: () => show(caption, false), wait: true },
     { at: 35.1, run: () => previewPlugs(true) },
     { at: 35.4, run: () => say(T.dynamite) },
     { at: 36.0, run: () => cineCharge(plugId) },
     { at: 38.4, run: () => { snd.boom(); shake = 1; flash(); cineCollapse(); } },
     { at: 38.7, run: () => snd.rumble(1.8) },
-    { at: 40, run: () => show(caption, false) },
+    { at: 40, run: () => show(caption, false), wait: true },
     { at: 40.5, run: () => { previewPlugs(false); cineReset(); } },
     { at: 41, run: () => openLetter(T.familyLetter) },
-    { at: 46.6, run: () => show(letter, false) },
+    { at: 46.6, run: () => show(letter, false), wait: true },
     { at: 47, run: () => say(T.stakes) },
     { at: 47.6, run: () => snd.chord(5) },
 ];
@@ -270,6 +283,7 @@ function startOutro(dur: number): void {
 function skip(): void {
     if (phase !== "play") return;
     snd.fadeAll(0.6);
+    stopVoice();
     show(caption, false);
     black.style.transition = "opacity .6s"; black.style.opacity = "0";
     startOutro(1.8);
@@ -315,7 +329,10 @@ export function updateIntro(dt: number): void {
         return;
     }
     if (phase !== "play") return;
-    time += dt;
+    // la cinématique attend la fin d'une lecture avant d'effacer un texte (voir Cue.wait) ou de finir
+    const next = CUES.find(c => !c.done);
+    const blocked = holding() && ((next?.wait && time + dt >= next.at) || time + dt >= END);
+    if (!blocked) time += dt;
     for (const c of CUES) if (!c.done && time >= c.at) { c.done = true; c.run(); }
     // changement de plan : petite coupure au noir (sauf pour le tout premier plan, qui sort du noir lentement)
     const i = SHOTS.findIndex(s => time >= s.start && time < s.start + s.dur);

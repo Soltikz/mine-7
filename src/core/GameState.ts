@@ -123,7 +123,8 @@ const clamp = (v: number) => Math.max(0, Math.min(100, v));
 
 export function recompute(): void {
     const l = state.lv;
-    state.clickPower = 1 + l.pick;
+    // 2 minerais par coup dès le début : les premières minutes avancent plus vite
+    state.clickPower = 2 + l.pick;
     state.autoClick = autoInterval(l.auto);
     state.autoMineRate = 0.5 * l.drill + (l.drill > 0 ? 0.75 * l.drill2 : 0);
     state.walkSpeed = 1 + 0.12 * l.boots;
@@ -202,7 +203,8 @@ function shipDynamite(): void {
         state.dynSent++;
         state.dynamite++;
         bus.emit("DYNAMITE_SENT", state.dynamite);
-        toast("Le Parti vous envoie une caisse de dynamite : « Agrandissez la mine, camarade. »");
+        // grand message (Notice.ts) : la dynamite va directement dans le stock, il n'y a rien à ramasser
+        bus.emit("NOTICE", { t: "Le Parti vous envoie de la dynamite", s: "Elle est dans votre stock. Approchez-vous d'une croix rouge et cliquez dessus pour faire sauter l'éboulis." });
     }
 }
 /** Retire un bâton de dynamite du stock. */

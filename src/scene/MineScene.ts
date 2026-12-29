@@ -20,8 +20,9 @@ camera.upperRadiusLimit = 9;
 camera.panningSensibility = 0;
 camera.inputs.removeByType("ArcRotateCameraMouseWheelInput"); // le zoom est géré par FollowCamera
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput"); // les flèches déplacent le mineur
-camera.angularSensibilityX = 700;
-camera.angularSensibilityY = 700;
+// sensibilité de la souris : plus le nombre est grand, plus la caméra tourne lentement
+camera.angularSensibilityX = 1500;
+camera.angularSensibilityY = 1500;
 camera.attachControl(canvas, true);
 camera.minZ = 0.1;
 camera.fov = 0.95;

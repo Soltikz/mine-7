@@ -8,12 +8,17 @@ import { updateInspection } from "./gameplay/Inspection.ts";
 import { hideoutId, stoveBurn, stoveId, trapId, updateStoryProps } from "./scene/StoryProps.ts";
 import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
 import { bookMesh, letterMesh, miningBurst, RAIL_Z } from "./scene/EnvironmentBuilder.ts";
-import { hitNode, nodes, updateNodes, nodeDepleted } from "./scene/Nodes.ts";
+import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
-import { placeCharge, updateZones } from "./scene/Zones.ts";
+import { canBlast, placeCharge, plugSpot, updateZones, ZONES } from "./scene/Zones.ts";
 import { cartState, cartX, endDrive, nearSeat, startDrive, trainStopped, updateCart } from "./scene/CartController.ts";
 import { updateCamera } from "./scene/FollowCamera.ts";
-import { alight, charPos, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
+import { acting, alight, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
+import { paused, setPause } from "./ui/Pause.ts";
+import { notice } from "./ui/Notice.ts";
+import { showcaseActive, updateShowcase } from "./ui/Showcase.ts";
+import { updateThoughts } from "./ui/Thoughts.ts";
+import { bus } from "./core/EventBus.ts";
 import { setPower, updateLights } from "./scene/LightingFX.ts";
 import { updateHUD } from "./ui/HUD.ts";
 import { bookOpen, closeBook, openBook } from "./ui/UpgradeModal.ts";
@@ -80,8 +85,9 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (act === "node") {
         const n = nodes[id];
         const room = state.packCap - state.pack;
-        if (room < 1) { return false; }
-        const got = hitNode(id, Math.min(state.clickPower, room));
+        if (room < 1) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return false; }
+        // les zones profondes rapportent plus par coup (ZONE_RICH : ×1 à ×2,5)
+        const got = hitNode(id, Math.min(Math.round(state.clickPower * ZONE_RICH[n.zone]), room));
         if (got <= 0) { return false; }
         addToPack(got);
         pickHit();
@@ -118,27 +124,90 @@ function useProp(id: number): void {
     else if (id === trapId) repairWagon();
 }
 
+/* Piocher en restant appuyé : tant que le bouton de la souris (sur un gisement) ou la touche Espace
+   reste enfoncé, un nouveau coup part dès que le précédent est fini (voir holdMining dans frame). */
+let holdNode = -1;          // gisement visé par le clic maintenu (-1 : aucun)
+let spaceHeld = false;      // touche Espace enfoncée
+function canPlay(): boolean { return !introActive() && !endingActive() && !paused() && !showcaseActive() && modalMode() === "none" && !bookOpen(); }
+/** Coup de pioche sur le gisement id, avec le message « sac plein » si besoin. */
+function mineNode(id: number): void {
+    if (state.pack >= state.packCap) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return; }
+    interact("node", null, id);
+}
+function holdMining(): void {
+    if (!canPlay() || acting()) return;
+    if (holdNode >= 0 && !nodeDepleted(holdNode)) mineNode(holdNode);
+    else if (spaceHeld) { const n = nearestNode(); if (n >= 0) mineNode(n); }
+}
+
 let downX = 0, downY = 0;
-canvas.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; });
+canvas.addEventListener("pointerdown", (e) => {
+    downX = e.clientX; downY = e.clientY;
+    holdNode = -1;
+    if (e.button !== 0 || !canPlay()) return;
+    // un gisement sous la souris : le premier coup part tout de suite, les suivants tant qu'on reste appuyé
+    const r = pickAct(e.offsetX, e.offsetY);
+    if (r?.act === "node") { holdNode = r.id; mineNode(r.id); }
+});
+window.addEventListener("pointerup", () => { holdNode = -1; });
 canvas.addEventListener("pointerup", (e) => {
     if (introActive()) return;
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // c'était un déplacement de caméra
-    if (modalMode() !== "none" || bookOpen()) return;
+    if (!canPlay()) return;
     const r = pickAct(e.offsetX, e.offsetY);
-    if (r && r.act !== "floor") interact(r.act, r.point, r.id);
+    if (r && r.act !== "floor" && r.act !== "node") interact(r.act, r.point, r.id);   // (les gisements partent dès l'appui)
 });
 canvas.addEventListener("pointermove", (e) => {
+    // la souris bouge en gardant le bouton enfoncé : c'est un mouvement de caméra, on arrête de piocher
+    if (holdNode >= 0 && Math.hypot(e.clientX - downX, e.clientY - downY) > 6) holdNode = -1;
     const r = pickAct(e.offsetX, e.offsetY);
     canvas.style.cursor = r && r.act !== "floor" ? "pointer" : "default";
 });
+window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; });
+window.addEventListener("blur", () => { spaceHeld = false; holdNode = -1; });
 // (le bouton « Registre » a été retiré de l'interface : le registre s'ouvre en cliquant le livre rouge sur le bureau)
 window.addEventListener("keydown", (e) => {
-    if (e.code === "Space") { e.preventDefault(); goAct("lever", null); }
-    else if (e.code === "Escape") { closeBook(); closeModal(); }
+    if (introActive() || endingActive()) return;
+    // Échap / P : ferme d'abord une fenêtre ouverte ; sinon, met le jeu en pause (ou le relance)
+    if (e.code === "Escape" || e.code === "KeyP") {
+        if (modalMode() !== "none" || bookOpen()) { closeBook(); closeModal(); }
+        else setPause(!paused());
+        return;
+    }
+    if (paused()) return;
+    if (e.code === "Space") {
+        e.preventDefault();
+        if (e.repeat) return;
+        // Espace : pioche s'il y a un gisement à portée (en continu tant qu'on reste appuyé), sinon tire le levier
+        const n = nearestNode();
+        if (n >= 0) { spaceHeld = true; mineNode(n); }
+        else goAct("lever", null);
+    }
     else if (e.code === "KeyB") { if (bookOpen()) closeBook(); else openBook(); }
     else if (e.code === "KeyE" && currentLetter() && modalMode() === "none" && !bookOpen()) openLetter();   // le courrier se lit de n'importe où
     else if (e.code === "KeyF") toggleRide();
 });
+
+/* Petites explications données une seule fois, quand le joueur découvre quelque chose
+   (enregistrées dans state.warned, pour ne pas les répéter après un rechargement). */
+function hints(): void {
+    if (state.tutoStep < 99) return;                 // pas pendant le tutoriel
+    const p = charPos();
+    // près d'une croix rouge : ce qu'est un éboulis, et comment l'ouvrir
+    if (!state.warned.includes("hintCross")) {
+        for (const z of ZONES) {
+            if (!z.plug || !canBlast(z.id)) continue;
+            const s = plugSpot(z.id);
+            if (Math.hypot(p.x - s.look[0], p.z - s.look[1]) < 5) {
+                state.warned.push("hintCross");
+                notice("Un éboulis bloque une galerie", state.dynamite > 0
+                    ? "Vous avez de la dynamite : cliquez sur la croix rouge, puis éloignez-vous vite !"
+                    : "Derrière : des gisements plus riches. Il faut de la dynamite, que le Parti envoie quand vous livrez beaucoup.", "info", 6);
+                break;
+            }
+        }
+    }
+}
 
 let t = 0;
 let hudT = 0;
@@ -149,6 +218,13 @@ function frame(dt: number): void {
     if (introActive()) { updateIntro(dt); updateCart(0); updateModels(dt, t); setPower(1); updateLights(t, dt); return; }
     // pendant une cinématique de fin, le jeu est arrêté : Ending.ts anime la caméra, le décor et les personnages
     if (endingActive()) { updateEnding(dt, t); return; }
+    // pause : plus rien n'avance (l'image reste affichée derrière le menu)
+    if (paused()) return;
+    // présentation d'un achat : la caméra montre la machine, le décor s'anime, le reste du jeu attend
+    if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
+    holdMining();
+    hints();
+    updateThoughts(dt);
     tick(dt);
     updateCart(dt);
     updateCharacter(dt);

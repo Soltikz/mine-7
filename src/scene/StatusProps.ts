@@ -9,32 +9,53 @@ import { state } from "../core/GameState.ts";
    - une lampe rouge du Parti au mur : plus la suspicion monte, plus elle brille ; au-delà de 60, elle clignote. */
 
 /* ---------- photo de famille ---------- */
-const photoTex = new DynamicTexture("familyPhoto", { width: 128, height: 160 }, scene, true);
-/** Dessine la photo : fond sépia, Nadia et les deux enfants en silhouettes ; « cracked » ajoute une fissure. */
+const photoTex = new DynamicTexture("familyPhoto", { width: 256, height: 320 }, scene, true);
+/** Dessine la photo : un vieux portrait sépia de Nadia et des deux enfants (visages dessinés : yeux, nez, bouche,
+    fichu pour Nadia, nattes pour Macha, casquette pour Micha) ; « cracked » ajoute une fissure dans le verre. */
 function drawPhoto(cracked: boolean): void {
     const c = photoTex.getContext() as CanvasRenderingContext2D;
-    const g = c.createLinearGradient(0, 0, 0, 160);
+    const W = 256, H = 320;
+    const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, "#e6d2a4"); g.addColorStop(1, "#b0946a");
-    c.fillStyle = g; c.fillRect(0, 0, 128, 160);
-    c.fillStyle = "#24180c";
-    // silhouette : buste (demi-ellipse) avec la tête posée juste dessus et un cou, à la position x, à l'échelle s
-    const person = (x: number, s: number) => {
-        const top = 160 - 52 * s;                         // haut des épaules
-        c.beginPath(); c.ellipse(x, 160, 27 * s, 52 * s, 0, Math.PI, 0); c.fill();
-        c.fillRect(x - 5 * s, top - 8 * s, 10 * s, 10 * s);   // cou
-        c.beginPath(); c.ellipse(x, top - 19 * s, 12 * s, 14 * s, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // un mur et un rideau flous derrière, comme chez le photographe du village
+    c.fillStyle = "rgba(120,90,55,0.35)"; c.fillRect(0, 0, 60, H);
+    const ell = (x: number, y: number, rx: number, ry: number, col: string, a0 = 0, a1 = Math.PI * 2) => {
+        c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, 0, a0, a1); c.fill();
     };
-    person(64, 1.5);    // Nadia
-    person(26, 0.95);   // Macha
-    person(103, 0.85);  // Micha
+    /** Un personnage : x au centre, s l'échelle ; kind : fichu (Nadia), nattes (Macha) ou casquette (Micha). */
+    const person = (x: number, s: number, kind: "scarf" | "braids" | "cap", coat: string) => {
+        const top = H - 104 * s;                               // haut des épaules
+        const fy = top - 40 * s;                               // centre du visage
+        ell(x, H, 54 * s, 104 * s, coat, Math.PI, 0);          // buste
+        c.fillStyle = "#c7a878"; c.fillRect(x - 9 * s, top - 18 * s, 18 * s, 22 * s);   // cou
+        if (kind === "braids") {                               // nattes qui tombent sur les épaules
+            ell(x - 22 * s, fy + 34 * s, 7 * s, 26 * s, "#4a3420"); ell(x + 22 * s, fy + 34 * s, 7 * s, 26 * s, "#4a3420");
+        }
+        ell(x, fy, 24 * s, 29 * s, "#dcc298");                 // visage
+        // cheveux, fichu ou casquette
+        if (kind === "scarf") { ell(x, fy - 8 * s, 31 * s, 34 * s, "#6a2e22", Math.PI * 1.02, Math.PI * 1.98); c.fillRect(x - 31 * s, fy - 9 * s, 7 * s, 30 * s); c.fillRect(x + 24 * s, fy - 9 * s, 7 * s, 30 * s); }
+        if (kind === "braids") ell(x, fy - 12 * s, 26 * s, 22 * s, "#4a3420", Math.PI, Math.PI * 2);
+        if (kind === "cap") { ell(x, fy - 16 * s, 27 * s, 17 * s, "#3a2c20", Math.PI, Math.PI * 2); c.fillStyle = "#2a2018"; c.fillRect(x - 6 * s, fy - 17 * s, 34 * s, 5 * s); }
+        // yeux, sourcils, nez, bouche (un petit sourire), joues
+        ell(x - 9 * s, fy - 2 * s, 3 * s, 3.4 * s, "#2a1c10"); ell(x + 9 * s, fy - 2 * s, 3 * s, 3.4 * s, "#2a1c10");
+        c.strokeStyle = "#5a4028"; c.lineWidth = 2 * s; c.lineCap = "round";
+        c.beginPath(); c.moveTo(x - 14 * s, fy - 10 * s); c.lineTo(x - 5 * s, fy - 11 * s); c.moveTo(x + 5 * s, fy - 11 * s); c.lineTo(x + 14 * s, fy - 10 * s); c.stroke();
+        c.beginPath(); c.moveTo(x, fy - 1 * s); c.lineTo(x - 2 * s, fy + 8 * s); c.lineTo(x + 2 * s, fy + 9 * s); c.stroke();
+        c.strokeStyle = "#7a3a2a"; c.beginPath(); c.arc(x, fy + 11 * s, 7 * s, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke();
+        ell(x - 13 * s, fy + 8 * s, 5 * s, 3 * s, "rgba(170,90,60,0.25)"); ell(x + 13 * s, fy + 8 * s, 5 * s, 3 * s, "rgba(170,90,60,0.25)");
+    };
+    person(128, 1.5, "scarf", "#4a3428");    // Nadia, au milieu
+    person(52, 0.95, "braids", "#6a4a32");   // Macha
+    person(206, 0.85, "cap", "#3a3a2a");     // Micha
     // vignettage des vieilles photos
-    const v = c.createRadialGradient(64, 80, 30, 64, 80, 100);
+    const v = c.createRadialGradient(128, 160, 60, 128, 160, 200);
     v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(40,25,10,0.65)");
-    c.fillStyle = v; c.fillRect(0, 0, 128, 160);
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
     if (cracked) {
-        c.strokeStyle = "#f8f2e2"; c.lineWidth = 4; c.lineJoin = "round";
-        c.beginPath(); c.moveTo(10, 8); c.lineTo(52, 60); c.lineTo(40, 95); c.lineTo(88, 152); c.stroke();
-        c.beginPath(); c.moveTo(52, 60); c.lineTo(110, 48); c.stroke();
+        c.strokeStyle = "#f8f2e2"; c.lineWidth = 7; c.lineJoin = "round";
+        c.beginPath(); c.moveTo(20, 16); c.lineTo(104, 120); c.lineTo(80, 190); c.lineTo(176, 304); c.stroke();
+        c.beginPath(); c.moveTo(104, 120); c.lineTo(220, 96); c.stroke();
     }
     photoTex.update();
 }

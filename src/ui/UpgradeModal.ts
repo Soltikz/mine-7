@@ -24,7 +24,7 @@ function row(title: string, sub: string, label: string, disabled: boolean, act: 
     const b = document.createElement("button");
     b.textContent = label;
     b.disabled = disabled;
-    b.onclick = () => { act(); render(); };
+    b.onclick = () => { act(); if (open) render(); };     // (un achat ferme le registre pour montrer la machine)
     r.append(d, b);
     return r;
 }

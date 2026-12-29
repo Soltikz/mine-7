@@ -16,6 +16,12 @@ export interface OreNode {
 }
 export const nodes: OreNode[] = [];
 const MAX_HP = 14;
+/* Plus on descend, plus c'est riche : chaque coup de pioche rapporte plus, et les gisements sont plus gros.
+   Au fond (zones 3 et 4), on trouve un autre minerai, vert et lumineux : de l'uranium, qui rapporte bien plus à chaque coup. */
+export const ZONE_RICH = [1, 1.5, 1.5, 2, 2.5];
+/** Le minerai d'une zone est de l'uranium (zones du fond). */
+export const isUranium = (zone: number): boolean => zone >= 3;
+const uraniumMat = mat("uranium", "#7dff6a", { emissive: new Color3(0.25, 0.9, 0.2) });
 const RESPAWN = 30;
 const veinGlow = mat("veinGlow", "#ffb060", { emissive: new Color3(0.9, 0.45, 0.15) });
 veinGlow.alpha = 0.16;
@@ -52,7 +58,7 @@ while (made < Z.nodeCount && guard++ < 800) {
     for (let i = 0; i < 6; i++) {
         const len = 0.3 + r() * 0.4;
         const c = MeshBuilder.CreateCylinder("nodeOre", { diameterTop: 0.0, diameterBottom: 0.14 + r() * 0.16, height: len, tessellation: 5 }, scene);
-        c.material = oreMat;
+        c.material = isUranium(Z.id) ? uraniumMat : oreMat;
         c.parent = root;
         c.position.set((r() - 0.5) * 1.0, 0.3 + len * 0.4, (r() - 0.5) * 1.0);
         c.rotation.set((r() - 0.5) * 0.8, r() * 6, (r() - 0.5) * 0.8);
@@ -70,7 +76,8 @@ while (made < Z.nodeCount && guard++ < 800) {
     hit.metadata = { act: "node", id: nodes.length };
     made++;
     root.setEnabled(zoneOpen(Z.id));
-    nodes.push({ id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp: MAX_HP, max: MAX_HP, timer: 0, chunks, glow, kick: 0 });
+    const hp = Math.round(MAX_HP * ZONE_RICH[Z.id]);
+    nodes.push({ id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0 });
 }
 }
 
@@ -103,7 +110,7 @@ export function updateNodes(dt: number): void {
         }
         if (n.hp <= 0) {
             n.timer -= dt;
-            if (n.timer <= 0) { n.max = MAX_HP + 3 * state.lv.rich; n.hp = n.max; setLook(n); }
+            if (n.timer <= 0) { n.max = Math.round((MAX_HP + 3 * state.lv.rich) * ZONE_RICH[n.zone]); n.hp = n.max; setLook(n); }
         } else if (n.hp < n.max) setLook(n);
     }
 }

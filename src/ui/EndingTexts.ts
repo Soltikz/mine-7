@@ -50,5 +50,17 @@ export const TITLES: Record<EndingId, string> = {
     goulag_mourning: "La maison froide",
     goulag_caught: "La planque",
 };
+/** Sous le titre final : pourquoi la partie s'est terminée ainsi, dit simplement. */
+export const REASONS: Record<EndingId, string> = {
+    hero: "Vous avez rempli les 8 Plans du Parti sans éveiller de soupçons.",
+    hero_bitter: "Vous avez rempli les 8 Plans… mais votre famille a souffert de votre absence.",
+    escape: "Vous avez aidé l'opposition jusqu'au bout, et votre famille a accepté de partir avec vous.",
+    escape_alone: "Vous avez aidé l'opposition, mais votre famille a refusé de vous suivre.",
+    goulag: "Arrêté : votre suspicion est devenue trop haute (trop de désobéissance et d'aide à l'opposition).",
+    goulag_plan: "Arrêté : vous avez raté trop de Plans du Parti. On vous accuse de sabotage.",
+    goulag_family: "Arrêté : votre fils vous a dénoncé. Le moral de votre famille était tombé trop bas.",
+    goulag_mourning: "Arrêté : votre famille est morte de froid et de faim. Sa santé était tombée à zéro.",
+    goulag_caught: "Arrêté : l'inspecteur a trouvé l'homme caché dans votre planque.",
+};
 export const SKIP = "Passer ▸";
 export const RESTART = "Recommencer";

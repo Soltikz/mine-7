@@ -2,12 +2,14 @@ import { bus } from "../core/EventBus.ts";
 import { state, type Effects } from "../core/GameState.ts";
 import { currentLetter, resolveLetter } from "../gameplay/NarrativeEngine.ts";
 import { paper } from "./IntroSound.ts";
+import { speak, stopVoice } from "./Voice.ts";
+import { letterVoice } from "../data/VoiceLines.ts";
 
 const modal = document.getElementById("modal")!;
 let mode: "none" | "letter" | "book" = "none";
 export const modalMode = () => mode;
 
-export function closeModal(): void { modal.hidden = true; modal.innerHTML = ""; mode = "none"; }
+export function closeModal(): void { if (mode === "letter") stopVoice(); modal.hidden = true; modal.innerHTML = ""; mode = "none"; }
 
 function fx(e: Effects): string {
     const p: string[] = [];
@@ -29,16 +31,29 @@ export function openLetter(): void {
     modal.querySelector("h2")!.textContent = l.title;
     modal.querySelector(".from")!.textContent = "De : " + l.from;
     modal.querySelector("p")!.textContent = l.text;
+    speak(letterVoice(l.from, l.kind), l.text);      // la lettre est lue à voix haute par celui ou celle qui l'a écrite
     const opts = modal.querySelector(".opts")!;
     l.options.forEach((o, i) => {
         const b = document.createElement("button");
         b.textContent = o.label;
         const e = fx(o.effects);
         if (e) { const s = document.createElement("span"); s.className = "eff"; s.textContent = e; b.appendChild(s); }
-        if (o.effects.roubles && state.roubles + o.effects.roubles < 0) b.disabled = true;
+        // choix impossible : on l'indique, avec la raison (pas assez de roubles)
+        if (o.effects.roubles && state.roubles + o.effects.roubles < 0) {
+            b.disabled = true;
+            const w = document.createElement("span"); w.className = "why";
+            w.textContent = `Pas assez de roubles (il vous en manque ${Math.ceil(-(state.roubles + o.effects.roubles))})`;
+            b.appendChild(w);
+        }
         if (o.can && !o.can()) b.disabled = true;
         b.onclick = () => { resolveLetter(i); closeModal(); };
         opts.appendChild(b);
     });
+    // on n'est jamais obligé de répondre tout de suite : la lettre reste dans le courrier (touche E)
+    const later = document.createElement("button");
+    later.className = "later";
+    later.textContent = "Répondre plus tard (Échap)";
+    later.onclick = closeModal;
+    opts.appendChild(later);
 }
 bus.on("RESET", closeModal);

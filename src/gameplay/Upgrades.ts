@@ -12,7 +12,7 @@ export interface UpgradeDef {
 }
 
 export const UPGRADES: UpgradeDef[] = [
-    { id: "pick", name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${1 + l})` },
+    { id: "pick", name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${2 + l})` },
     // « autoclicker » : arrêté près d'un gisement, le mineur frappe tout seul ; chaque niveau raccourcit l'attente
     { id: "auto", name: "Marteau-piqueur", base: 35, growth: 1.75, max: 8, desc: l => l ? `Près d'un gisement, le mineur frappe seul : 1 coup toutes les ${autoInterval(l).toFixed(1)} s` : "Arrêté près d'un gisement, le mineur frappe tout seul, sans cliquer" },
     { id: "sack", name: "Sac à dos renforcé", base: 20, growth: 1.5, max: 20, desc: l => `+5 de capacité (actuel : ${15 + 5 * l})` },

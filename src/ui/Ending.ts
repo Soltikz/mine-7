@@ -12,7 +12,8 @@ import { updateModels } from "../scene/Models.ts";
 import { closeModal } from "./LetterModal.ts";
 import { closeBook } from "./UpgradeModal.ts";
 import * as snd from "./IntroSound.ts";
-import { ESCAPE, GOULAG, HERO, RESTART, SKIP, TITLES } from "./EndingTexts.ts";
+import { ESCAPE, GOULAG, HERO, REASONS, RESTART, SKIP, TITLES } from "./EndingTexts.ts";
+import { speak, stopVoice } from "./Voice.ts";
 
 /* Cinématiques de fin (25 à 30 s chacune), sur le même principe que l'intro (Intro.ts) :
    la caméra suit une suite de plans filmés dans la vraie mine, pendant que des calques HTML affichent les textes
@@ -57,7 +58,7 @@ root.innerHTML = `
   <div class="e-type"></div>
   <div class="e-letter paper"><h2></h2><div class="from"></div><p></p><div class="e-stamp"></div></div>
   <div class="e-caption"></div>
-  <div class="e-title"><h1></h1><p class="stats"></p><button class="e-restart"></button></div>
+  <div class="e-title"><h1></h1><p class="reason"></p><p class="stats"></p><button class="e-restart"></button></div>
   <button class="e-skip"></button>`;
 document.body.appendChild(root);
 const $ = <E extends HTMLElement>(s: string) => root.querySelector(s) as E;
@@ -84,12 +85,15 @@ function dip(): void {
 function say(text: string): void {
     if (text) caption.textContent = text;
     show(caption, !!text);
+    // lecture à voix haute : Sérioja, un agent du Comité (ordres criés), ou le narrateur
+    if (text) speak(text === ESCAPE.seriozha ? "seriozha" : text === ESCAPE.alarm || text === GOULAG.order ? "agent" : "narr", text);
 }
 /** Texte tapé à la machine (une lettre toutes les 45 ms, avec le bruit de frappe). */
 function typeLine(text: string): void {
     typeEl.classList.remove("out");
     const line = document.createElement("div");
     typeEl.appendChild(line);
+    speak("narr", text);
     let i = 0;
     const tid = setInterval(() => {
         if (phase !== "play") { clearInterval(tid); return; }
@@ -117,8 +121,15 @@ const HIDE = { x: -5.4, z: -2.45 };
 /** Où se tient le mineur dans la fin « Goulag » (devant le bureau, face à la porte). */
 const M = { x: 0.1, z: -1.5 };
 /** Trajets des deux agents du Comité : de la porte jusque devant le mineur (WALK secondes). */
-const INSP = { from: v(2.8, 0, 0.1), to: v(1.65, 0, -1.6) };
-const GUARD = { from: v(3.2, 0, 0.7), to: v(1.9, 0, -0.8) };
+/* Trajets des agents : ils entrent par la porte, longent le quai (z ≈ 0,8, devant le levier) puis tournent vers
+   le mineur ; « mid » est le coin du trajet, pour qu'ils ne traversent pas le levier. */
+const INSP = { from: v(3.3, 0, 0.8), mid: v(1.35, 0, 0.8), to: v(1.65, 0, -1.6) };
+const GUARD = { from: v(3.6, 0, 1.2), mid: v(1.45, 0, 1.1), to: v(1.4, 0, -0.55) };
+/** Position sur un trajet en deux morceaux (from → mid → to), k de 0 à 1, à vitesse régulière. */
+function along(p: { from: Vector3; mid: Vector3; to: Vector3 }, k: number): Vector3 {
+    const a = Vector3.Distance(p.from, p.mid), b = Vector3.Distance(p.mid, p.to), d = k * (a + b);
+    return d < a ? lerp(p.from, p.mid, d / a) : lerp(p.mid, p.to, (d - a) / b);
+}
 const WALK = 6;
 
 /* ---------- les trois fins ---------- */
@@ -190,7 +201,7 @@ function buildEscape(alone: boolean): void {
         if (t < C) { placeInspector(false); return; }
         const k = Math.min(1, (t - C) / (B - 0.3 - C));
         const x = RUN0 + (RUN1 - RUN0) * k, z = trackZ(x) - 1.45;
-        placeInspector(true, x, z, k < 1 ? Math.PI / 2 : Math.PI / 2 + 0.15, k < 1 ? t * 1.6 : 0);
+        placeInspector(true, x, z, k < 1 ? Math.PI / 2 : Math.PI / 2 + 0.15, k < 1 ? t * 1.6 : 0, true);   // il court
     };
     actors = (t) => { for (const a of [...seri, ...fam]) a(t); runner(t); setTarp(!alone && t >= 9.4); };
     // le mineur : sur le quai (ou, seul, au bureau), puis assis dans le wagon passager dès l'alarme
@@ -249,10 +260,13 @@ function buildGoulag(): void {
     actors = (t) => {
         if (t >= 12) { placeInspector(false); placeGuard(false); return; }
         const ki = Math.min(1, t / WALK), kg = Math.min(1, t / (WALK + 0.6));
-        const pi = lerp(INSP.from, INSP.to, ki), pg = lerp(GUARD.from, GUARD.to, kg);
-        // en marche : ils regardent où ils vont ; arrêtés : ils regardent le mineur
-        const face = (p: Vector3, k: number, path: { from: Vector3; to: Vector3 }) =>
-            k < 1 ? Math.atan2(path.to.x - path.from.x, path.to.z - path.from.z) : Math.atan2(M.x - p.x, M.z - p.z);
+        const pi = along(INSP, ki), pg = along(GUARD, kg);
+        // en marche : ils regardent où ils vont (un peu plus loin sur le trajet) ; arrêtés : ils regardent le mineur
+        const face = (p: Vector3, k: number, path: { from: Vector3; mid: Vector3; to: Vector3 }) => {
+            if (k >= 1) return Math.atan2(M.x - p.x, M.z - p.z);
+            const q = along(path, Math.min(1, k + 0.05));
+            return Math.atan2(q.x - p.x, q.z - p.z);
+        };
         placeInspector(true, pi.x, pi.z, face(pi, ki, INSP), ki < 1 ? t : 0);
         placeGuard(true, pg.x, pg.z, face(pg, kg, GUARD), kg < 1 ? t + 0.3 : 0);
     };
@@ -316,6 +330,7 @@ function showTitle(): void {
     say(""); show(letter, false); clearType();
     toBlack(true, 1.2);
     title.querySelector("h1")!.textContent = TITLES[id];
+    title.querySelector(".reason")!.textContent = REASONS[id];      // la raison de cette fin, en clair
     const min = Math.max(1, Math.round(state.playTime / 60));
     title.querySelector(".stats")!.textContent = `${min} min de jeu · ${state.totalDelivered} unités livrées · ${state.plansOk} Plan(s) rempli(s) sur 8`;
     setTimeout(() => show(title, true), 900);
@@ -324,6 +339,7 @@ function showTitle(): void {
 function skip(): void {
     if (phase !== "play") return;
     snd.fadeAll(0.6);
+    stopVoice();
     showTitle();
 }
 /** « Recommencer » : on range les accessoires des fins et on retourne au menu (Intro.ts écoute RESET). */
@@ -336,6 +352,7 @@ restartBtn.addEventListener("click", () => {
     photoFrame.rotation.x = -0.18; photoFrame.setEnabled(true);
     for (const f of [seriozha, nadia, macha, micha]) placeFigure(f, false);
     setTarp(false);
+    stopVoice();
     cineSit(false);
     resetGame();
 });

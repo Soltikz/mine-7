@@ -3,6 +3,7 @@ import { applyEffects, end, state, toast } from "../core/GameState.ts";
 import { pushLetter, type Letter, type LetterOption } from "./NarrativeEngine.ts";
 import { extendPlan } from "./Plan.ts";
 import { forceInspection } from "./Inspection.ts";
+import { DEPART, NET_TEXTS, ORE_GOAL } from "../data/LetterTexts.ts";
 
 /* Le réseau d'opposition (fin 2).
    Un ancien codétenu de Volkov au Goulag, « Sérioja », fait passer des lettres cachées dans le wagon qui revient
@@ -15,22 +16,13 @@ import { forceInspection } from "./Inspection.ts";
    Quatre missions réussies : le réseau organise votre passage à l'Ouest, avec votre famille si elle vous suit. */
 
 export const MISSIONS = ["message", "minerai", "fugitif", "dynamite"] as const;
-const ORE_GOAL = 40;              // minerai à mettre de côté pour la mission « minerai »
 const FUGITIVE_TIME = 180;        // temps à garder l'opposant caché
 const FAMILY_TIME = 150;          // dernière mission : cacher la famille avant le départ
 const FIRST_CONTACT = 300;        // première lettre du réseau après 5 minutes de jeu
 let revengeT = -1;                // compte à rebours avant que l'opposition trahie ne trafique le wagon
 
-const TEXTS: Record<string, [string, string]> = {
-    message: ["Un vieil ami",
-        "Volkov,\n\nTu te souviens de moi : la baraque 12, l'hiver 1951. Nous sommes quelques-uns à ne pas avoir oublié.\n\nGlisse le papier ci-joint dans le prochain convoi. Personne ne le cherchera sous le minerai.\n\n— S."],
-    minerai: ["Le minerai des autres",
-        `Volkov,\n\nLe minerai que tu livres part fabriquer leurs fusées. Mets-en ${ORE_GOAL} unités de côté dans ta planque, derrière les planches. Nous les prendrons au prochain retour du convoi.\n\nAttention : ce qui n'est pas livré manque au Plan.\n\n— S.`],
-    fugitif: ["Un homme à cacher",
-        "Volkov,\n\nUn camarade est recherché. Cache-le trois minutes dans ta planque, le temps que nos gens arrivent.\n\nIls viendront fouiller, c'est certain. Ferme bien les planches.\n\n— S."],
-    dynamite: ["La dernière caisse",
-        "Volkov,\n\nIl nous faut une caisse de dynamite du Parti. Dépose-la dans ta planque : nous la prendrons au prochain retour du convoi.\n\nAprès cela, nous serons quittes, et nous préparerons ton départ.\n\n— S."],
-};
+// textes des lettres du réseau : voir data/LetterTexts.ts
+const TEXTS = NET_TEXTS;
 
 /** La lettre du réseau pour la mission en cours (ou le départ quand les 4 missions sont faites). */
 function sendLetter(): void {
@@ -40,10 +32,10 @@ function sendLetter(): void {
     const id = MISSIONS[net.done];
     const [title, text] = TEXTS[id];
     const options: LetterOption[] = [
-        { label: "Accepter la mission", effects: { suspicion: 3 }, act: () => accept(id) },
-        { label: "Refuser", effects: {}, act: refuse },
+        { label: "Accepter la mission (aider l'opposition)", effects: { suspicion: 3 }, act: () => accept(id) },
+        { label: "Refuser (après deux refus, le réseau vous oublie)", effects: {}, act: refuse },
         { label: "Dénoncer au Parti (prime de 150 ₽)", effects: { roubles: 150, suspicion: -10 }, act: () => betray() },
-        { label: "Dénoncer au Parti (1 min 30 de plus sur le Plan)", effects: { suspicion: -10 }, act: () => { extendPlan(90); betray(); } },
+        { label: "Dénoncer au Parti (le Parti vous laisse 1 min 30 de plus pour remplir votre quota)", effects: { suspicion: -10 }, act: () => { extendPlan(90); betray(); } },
     ];
     pushLetter(secret("net" + net.done, title, text, options));
     bus.emit("NET_CHANGED");
@@ -96,13 +88,11 @@ function complete(): void {
 /** Les 4 missions sont faites : le réseau propose le départ. La famille ne suit que si elle vous fait encore confiance. */
 function departureLetter(): void {
     if (state.familyMorale >= 40) {
-        pushLetter(secret("depart", "Cette nuit",
-            "Volkov,\n\nUn camion bâché attendra à la sortie du puits, cette nuit. Nadia et les enfants sont prévenus : ils viennent avec toi.\n\nNe prends rien. Ne dis rien.\n\n— S.",
+        pushLetter(secret("depart", ...DEPART.family,
             [{ label: "Partir avec les miens", effects: {}, act: () => end("escape") }]));
         return;
     }
-    pushLetter(secret("depart", "Nadia ne veut pas venir",
-        "Volkov,\n\nTout est prêt, mais ta femme refuse de partir. Elle dit qu'elle ne te connaît plus.\n\nNous pouvons cacher ta famille dans ta planque jusqu'au départ, le temps que tu lui parles. C'est très risqué : ils fouilleront.\n\nOu tu pars seul, cette nuit.\n\n— S.",
+    pushLetter(secret("depart", ...DEPART.refuse,
         [
             { label: "Cacher ma famille et tenter de la convaincre", effects: {}, act: () => { state.net.mission = "famille"; state.net.prog = 0; state.secretNote = true; hideSomeone(true); } },
             { label: "Partir seul", effects: {}, act: () => end("escape_alone") },

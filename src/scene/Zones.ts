@@ -224,7 +224,11 @@ function explode(id: number): void {
     state.zones.push(id);
     bus.emit("BLAST", id);
     bus.emit("ZONE_OPENED", id);
-    toast(`La mine s'agrandit : ${z.name}.`);
+    // grand message : ce qu'il y a de nouveau derrière l'éboulis (voir ZONE_RICH dans Nodes.ts)
+    const rich = [1, 1.5, 1.5, 2, 2.5][id];
+    bus.emit("NOTICE", { t: `Nouvelle galerie : ${z.name}`, s: id >= 3
+        ? `Au fond, de l'uranium ! Les gisements verts rapportent ${String(rich).replace(".", ",")} fois plus par coup de pioche.`
+        : `Plus profond, plus riche : ${String(rich).replace(".", ",")} fois plus de minerai par coup. Nouveaux achats au registre.` });
 }
 
 /** Cinématique : allume (ou éteint) les croix rouges des éboulis, comme quand le joueur a de la dynamite. */

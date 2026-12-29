@@ -6,6 +6,7 @@ import { addPropSpot, movePropSpot } from "./Character.ts";
 import { oreWagonRoot } from "./CartController.ts";
 import { state } from "../core/GameState.ts";
 import { PLAN_COUNT } from "../gameplay/Plan.ts";
+import { guardP, inspectorP, machaP, michaP, nadiaP, play, placePerson, seriozhaP, type Person } from "./People.ts";
 
 /* Les objets de l'histoire, dans le décor :
    - l'affiche « ПЛАН » au mur : le quota en cours, ce qui est déjà livré et le temps qui reste ;
@@ -222,45 +223,11 @@ const dynCrate = box("dynCrate", 0.45, 0.3, 0.32, redMat, 0.35, 0.16, -0.12, hid
 box("dynLabel", 0.2, 0.12, 0.01, mat("dynLabel", "#e8d8a8", {}), 0, 0.02, 0.165, dynCrate);
 let openK = 0;                               // ouverture des planches animée (0 fermé, 1 ouvert)
 
-/* ---------- inspecteur ---------- */
-const inspector = new TransformNode("inspector", scene);
-const inspBody: TransformNode[] = [];
-{
-    const coat = mat("inspCoat", "#3c4250", { spec: 0.1 });
-    const legs = new TransformNode("inspLegs", scene); legs.parent = inspector;
-    for (const s of [-1, 1]) {
-        const leg = new TransformNode("inspLeg", scene); leg.parent = legs; leg.position.set(s * 0.12, 0.85, 0);
-        const boot = MeshBuilder.CreateCylinder("inspBoot", { diameter: 0.15, height: 0.85, tessellation: 8 }, scene);
-        boot.material = mat("inspBoots", "#141210", { spec: 0.4 }); boot.parent = leg; boot.position.y = -0.42;
-        inspBody.push(leg);
-    }
-    const body = MeshBuilder.CreateCylinder("inspCoat", { diameterTop: 0.42, diameterBottom: 0.62, height: 1.05, tessellation: 12 }, scene);
-    body.material = coat; body.parent = inspector; body.position.y = 1.25;
-    box("inspBelt", 0.5, 0.07, 0.4, mat("inspBelt", "#3a2a1a", {}), 0, 1.25, 0, inspector);
-    const head = MeshBuilder.CreateSphere("inspHead", { diameter: 0.27, segments: 10 }, scene);
-    head.material = mat("inspSkin", "#c49a80", {}); head.parent = inspector; head.position.y = 1.92;
-    // casquette du Comité : calot bleu à bandeau rouge, visière noire
-    const capTop = MeshBuilder.CreateCylinder("inspCap", { diameterTop: 0.36, diameterBottom: 0.27, height: 0.1, tessellation: 12 }, scene);
-    capTop.material = mat("inspCapBlue", "#1f3a7a", {}); capTop.parent = inspector; capTop.position.y = 2.1;
-    const band = MeshBuilder.CreateCylinder("inspBand", { diameter: 0.28, height: 0.05, tessellation: 12 }, scene);
-    band.material = redMat; band.parent = inspector; band.position.y = 2.03;
-    box("inspVisor", 0.2, 0.02, 0.12, darkIronMat, 0, 2.02, 0.17, inspector);
-    box("inspFolder", 0.05, 0.3, 0.22, mat("inspFolder", "#8a6a3a", {}), 0.3, 1.25, 0.05, inspector);
-}
-inspector.setEnabled(false);
-
-/* ---------- second agent du Comité (fin « Goulag ») : une copie de l'inspecteur, sans dossier ---------- */
-const guard = inspector.instantiateHierarchy(null, { doNotInstantiate: true }, (_src, clone) => { clone.name += "G"; })!;
-const guardLegs = guard.getChildTransformNodes(false).filter(n => n.name === "inspLegG");
-for (const m of guard.getChildMeshes()) if (m.name.startsWith("inspFolder")) m.setEnabled(false);
-guard.setEnabled(false);
-/** Place le second agent, comme placeInspector. */
+/* ---------- inspecteur et second agent du Comité ----------
+   Ce sont des personnages animés (People.ts) : manteau gris et casquette du KGB. */
+/** Place le second agent (fin « Goulag »), comme placeInspector. */
 export function placeGuard(on: boolean, x = 0, z = 0, ry = 0, walk = 0): void {
-    guard.setEnabled(on);
-    if (!on) return;
-    guard.position.set(x, at(x, z), z);
-    guard.rotation.y = ry;
-    guardLegs.forEach((leg, i) => { leg.rotation.x = Math.sin(walk * 7 + i * Math.PI) * 0.45; });
+    placePerson(guardP, on, x, at(x, z), z, ry, walk !== 0);
 }
 
 /* ---------- drapeau rouge planté sur le premier wagon (fin « le Parti vous adore ») ---------- */
@@ -293,48 +260,13 @@ export function setFlag(on: boolean, t = 0): void {
     flag.setEnabled(on);
     if (on) flag.rotation.y = Math.sin(t * 1.3) * 0.15;
 }
-/* ---------- personnages de la fin « l'opposition » ---------- */
-/* Des silhouettes simples, comme l'inspecteur : deux jambes qui pivotent à la hanche, un manteau (cône), une tête,
-   et un couvre-chef. « s » est l'échelle (1 = adulte, plus petit pour les enfants). */
-export interface Figure { root: TransformNode; legs: TransformNode[] }
-function makeFigure(name: string, coatHex: string, s: number, hat: "cap" | "scarf"): Figure {
-    const root = new TransformNode(name, scene);
-    const coat = mat(name + "Coat", coatHex, { spec: 0.05 });
-    const legs: TransformNode[] = [];
-    for (const side of [-1, 1]) {
-        const leg = new TransformNode(name + "Leg", scene); leg.parent = root; leg.position.set(side * 0.11 * s, 0.85 * s, 0);
-        const boot = MeshBuilder.CreateCylinder(name + "Boot", { diameter: 0.14 * s, height: 0.85 * s, tessellation: 8 }, scene);
-        boot.material = darkIronMat; boot.parent = leg; boot.position.y = -0.42 * s;
-        legs.push(leg);
-    }
-    const body = MeshBuilder.CreateCylinder(name + "Body", { diameterTop: 0.36 * s, diameterBottom: 0.58 * s, height: 1.0 * s, tessellation: 12 }, scene);
-    body.material = coat; body.parent = root; body.position.y = 1.25 * s;
-    const head = MeshBuilder.CreateSphere(name + "Head", { diameter: 0.26 * s, segments: 10 }, scene);
-    head.material = mat(name + "Skin", "#c49a80", {}); head.parent = root; head.position.y = 1.9 * s;
-    if (hat === "cap") {           // casquette d'ouvrier
-        const cap = MeshBuilder.CreateCylinder(name + "Cap", { diameterTop: 0.3 * s, diameterBottom: 0.27 * s, height: 0.09 * s, tessellation: 12 }, scene);
-        cap.material = darkIronMat; cap.parent = root; cap.position.y = 2.03 * s;
-        box(name + "Visor", 0.18 * s, 0.02, 0.1 * s, darkIronMat, 0, 1.99 * s, 0.15 * s, root);
-    } else {                       // fichu noué : une demi-sphère un peu plus grande que la tête
-        const sc = MeshBuilder.CreateSphere(name + "Scarf", { diameter: 0.3 * s, segments: 10, slice: 0.55 }, scene);
-        sc.material = mat(name + "ScarfMat", "#8a2a22", {}); sc.parent = root; sc.position.y = 1.9 * s;
-    }
-    for (const m of root.getChildMeshes()) m.isPickable = false;
-    root.setEnabled(false);
-    return { root, legs };
-}
-/** Sérioja, l'homme du réseau ; Nadia et les deux enfants. */
-export const seriozha = makeFigure("seriozha", "#2c2a26", 1, "cap");
-export const nadia = makeFigure("nadia", "#4a3a5a", 0.92, "scarf");
-export const macha = makeFigure("macha", "#5a4630", 0.66, "scarf");
-export const micha = makeFigure("micha", "#3a4a3a", 0.56, "cap");
-/** Place un personnage en (x, z), tourné vers ry ; « walk » anime ses jambes (0 = immobile). */
+/* ---------- personnages de la fin « l'opposition » ----------
+   Sérioja, Nadia et les deux enfants : des personnages animés (People.ts). */
+export type Figure = Person;
+export const seriozha = seriozhaP, nadia = nadiaP, macha = machaP, micha = michaP;
+/** Place un personnage en (x, z), tourné vers ry ; « walk » différent de 0 : il marche. */
 export function placeFigure(f: Figure, on: boolean, x = 0, z = 0, ry = 0, walk = 0): void {
-    f.root.setEnabled(on);
-    if (!on) return;
-    f.root.position.set(x, at(x, z), z);
-    f.root.rotation.y = ry;
-    f.legs.forEach((leg, i) => { leg.rotation.x = walk ? Math.sin(walk * 8 + i * Math.PI) * 0.5 : 0; });
+    placePerson(f, on, x, at(x, z), z, ry, walk !== 0);
 }
 /** Bâche tirée sur le premier wagon : la famille est cachée dessous. */
 const tarp = new TransformNode("tarp", scene);
@@ -354,13 +286,10 @@ tarp.setEnabled(false);
 export const setTarp = (on: boolean): void => tarp.setEnabled(on);
 /** Centre de l'affiche du Plan (pour cadrer la caméra des cinématiques). */
 export const posterPoint = (): Vector3 => new Vector3(POSTER.x, at(POSTER.x, -2.8) + 2.45, POSTER.z);
-/** Place l'inspecteur en (x, z), tourné vers l'angle ry ; « walk » anime ses jambes. */
-export function placeInspector(on: boolean, x = 0, z = 0, ry = 0, walk = 0): void {
-    inspector.setEnabled(on);
-    if (!on) return;
-    inspector.position.set(x, at(x, z), z);
-    inspector.rotation.y = ry;
-    inspBody.forEach((leg, i) => { leg.rotation.x = Math.sin(walk * 7 + i * Math.PI) * 0.45; });
+/** Place l'inspecteur en (x, z), tourné vers l'angle ry ; « walk » différent de 0 : il marche (run : il court). */
+export function placeInspector(on: boolean, x = 0, z = 0, ry = 0, walk = 0, run = false): void {
+    placePerson(inspectorP, on, x, at(x, z), z, ry, walk !== 0);
+    if (on && run && walk !== 0) play(inspectorP, "Run", 1);
 }
 
 /* ---------- double fond du wagon (vengeance de l'opposition) ---------- */

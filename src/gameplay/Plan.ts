@@ -1,5 +1,6 @@
 import { bus } from "../core/EventBus.ts";
 import { applyEffects, end, state, toast } from "../core/GameState.ts";
+import { notice } from "../ui/Notice.ts";
 
 /* Les Plans du Parti : le rythme du jeu (il n'y a plus de jours).
    Le Parti fixe un quota de minerai à livrer avant une date limite. Le premier quota est estimé d'après
@@ -44,9 +45,9 @@ function startPlan(n: number): void {
     state.plan = { n, goal, done: 0, left: dur, dur };
     state.warned = state.warned.filter(w => w !== "plan60");
     // pas de lettre (le courrier débordait) : un simple message, et l'affiche du mur se met à jour
-    toast(n === 0
-        ? `Premier Plan du Parti : ${goal} unités à livrer en ${Math.round(dur / 60)} minutes. Suivez l'affiche ПЛАН près du bureau.`
-        : `Nouveau Plan n°${n + 1} sur ${PLAN_COUNT} : ${goal} unités en ${Math.round(dur / 60 * 10) / 10} minutes.`);
+    // grand message : ce qu'est un Plan, et où le suivre (case « Plan du Parti » en haut de l'écran)
+    if (n === 0) notice("Premier Plan du Parti", `Le Parti exige ${goal} minerais livrés en ${Math.round(dur / 60)} minutes. Suivez le compteur en haut de l'écran.`, "info", 6);
+    else notice(`Plan n°${n + 1} sur ${PLAN_COUNT}`, `Nouveau quota : ${goal} minerais en ${Math.round(dur / 60 * 10) / 10} minutes.`, "info", 5);
     bus.emit("PLAN_CHANGED");
 }
 
@@ -65,7 +66,8 @@ function planSuccess(): void {
     state.plansOk++;
     const prime = Math.round(state.plan.goal * 0.4);
     applyEffects({ roubles: prime, suspicion: -6 });
-    toast(`Plan n°${n + 1} rempli ! Prime du Parti : +${prime} ₽.`);
+    bus.emit("PLAN_RESULT", true);
+    notice(`Plan n°${n + 1} rempli !`, `Le Parti est satisfait. Prime : +${prime} ₽.`, "info", 4.5);
     // stock de dynamite vide : le Parti en renvoie une caisse (sinon la mission « dynamite » du réseau serait impossible)
     if (state.dynamite === 0) { state.dynamite = 1; bus.emit("DYNAMITE_SENT", 1); }
     if (n + 1 >= PLAN_COUNT) { finishPlans(); return; }
@@ -76,9 +78,10 @@ function planFailed(): void {
     const n = state.plan.n;
     state.plansFailed++;
     applyEffects({ suspicion: 15 });
+    bus.emit("PLAN_RESULT", false);
     if (state.ending) return;
     if (state.plansFailed >= 3) { end("goulag_plan"); return; }
-    toast(`Plan n°${n + 1} non rempli (${state.plan.done} / ${state.plan.goal}). Le Comité note votre retard (${state.plansFailed} / 3).`);
+    notice(`Plan n°${n + 1} raté`, `${state.plan.done} / ${state.plan.goal} livrés. Le Parti note votre retard : ${state.plansFailed} / 3. À 3, c'est l'arrestation.`, "warn", 6);
     if (n + 1 >= PLAN_COUNT) { finishPlans(); return; }
     startPlan(n + 1);
 }
@@ -100,7 +103,7 @@ export function updatePlan(dt: number): void {
     state.plan.left -= dt;
     if (state.plan.left <= 60 && !state.warned.includes("plan60")) {
         state.warned.push("plan60");
-        toast(`Plus qu'une minute pour le Plan : ${state.plan.done} / ${state.plan.goal}.`);
+        notice("Plus qu'une minute !", `Plan : ${state.plan.done} / ${state.plan.goal} minerais livrés.`, "warn");
     }
     if (state.plan.left <= 0) planFailed();
 }

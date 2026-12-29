@@ -4,6 +4,7 @@ import { charPos } from "../scene/Character.ts";
 import { bookOpen } from "./UpgradeModal.ts";
 import { INTRO_TEXTS as T } from "./IntroTexts.ts";
 import * as snd from "./IntroSound.ts";
+import { speak } from "./Voice.ts";
 
 /* Tutoriel : à la fin de la cinématique, le Parti donne ses instructions une par une (carte en haut à droite).
    Chaque étape se valide toute seule quand le joueur a fait le geste demandé (marcher, piocher, vider le sac,
@@ -27,18 +28,21 @@ let active = false;
 let startX = 0, startZ = 0;           // position du mineur au début de l'étape « marcher »
 let dispatched = false, delivered = false;
 let doneTimer = 0;                    // temps d'affichage du message de fin
+let readT = 0;                        // temps passé sur une étape « à lire »
 
 /** Affiche l'étape en cours (avec un petit bruit de papier et une animation d'entrée). */
 function render(): void {
     const i = state.tutoStep;
     count.textContent = `${i + 1} / ${STEPS}`;
     text.textContent = T.tuto.steps[i];
+    speak("party", T.tuto.steps[i]);                 // l'instruction est aussi lue par la voix du Parti
     card.classList.remove("in");
     void card.offsetWidth;            // relance l'animation CSS
     card.classList.add("in");
     snd.paper();
     if (i === 0) { const p = charPos(); startX = p.x; startZ = p.z; }
     dispatched = delivered = false;
+    readT = 0;
 }
 /** Passe à l'étape suivante, ou au message de fin après la dernière. */
 function next(): void {
@@ -52,6 +56,7 @@ function finishTuto(withMessage: boolean): void {
     if (!withMessage) { active = false; card.hidden = true; return; }
     count.textContent = "";
     text.textContent = T.tuto.done;
+    speak("party", T.tuto.done);
     skipBtn.hidden = true;
     card.classList.add("final");
     snd.stamp();
@@ -88,6 +93,7 @@ export function updateTutorial(dt: number): void {
     else if (i === 3) ok = dispatched || state.cartBusy;
     else if (i === 4) ok = delivered || !state.cartBusy;
     else if (i === 5) ok = bookOpen();
+    else if (i === 6) { readT += dt; ok = readT > 9 && !bookOpen(); }      // étape à lire : elle passe toute seule
     if (ok) next();
 }
 

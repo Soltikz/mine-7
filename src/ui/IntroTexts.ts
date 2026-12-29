@@ -16,19 +16,32 @@ export const INTRO_TEXTS = {
         newGame: "Nouvelle partie",
         confirm: "Effacer la partie en cours ?",
         controls: "Commandes",
-        credits: "Modèle du mineur : Quaternius (CC0)",
+        credits: "Personnages 3D : Quaternius (CC0, poly.pizza) · Voix : fish.audio",
     },
     /** Liste des commandes (panneau « Commandes » du menu). */
     controlList: [
         ["Z Q S D", "marcher"],
         ["Clic maintenu + souris", "regarder autour"],
         ["Molette", "rapprocher / éloigner la caméra"],
-        ["Clic", "piocher, vider le sac, utiliser"],
-        ["Espace", "tirer le levier"],
+        ["Clic (maintenu)", "piocher en continu, vider le sac, utiliser"],
+        ["Espace (maintenu)", "piocher le gisement d'à côté ; loin des gisements : tirer le levier"],
         ["F", "monter dans le wagon passager (Z / S pour conduire)"],
         ["B", "ouvrir le registre"],
         ["E", "lire le courrier"],
-        ["Échap", "fermer une fenêtre"],
+        ["Échap / P", "pause (lexique et commandes) ; fermer une fenêtre"],
+    ] as [string, string][],
+
+    /** Lexique du menu de pause : les mots du jeu expliqués simplement. */
+    lexicon: [
+        ["Le Parti", "Le Parti communiste, qui dirige l'URSS. C'est votre patron : il fixe les quotas, paie, récompense… et punit."],
+        ["Le Plan", "Le quota de minerai que le Parti exige, avec une date limite. Il est affiché en haut de l'écran (et sur l'affiche ПЛАН près du bureau). 8 Plans en tout ; 3 Plans ratés = arrestation."],
+        ["La suspicion", "Ce que le Parti pense de vous. Elle monte quand vous désobéissez ou aidez l'opposition. Trop haute : vous êtes arrêté."],
+        ["L'inspection", "Une sirène retentit : l'inspecteur descend dans 30 secondes. Avant qu'il arrive, brûlez les lettres secrètes au poêle et refermez la planque (les planches près du bureau)."],
+        ["La dynamite", "Le Parti en envoie quand vous livrez beaucoup. Elle va directement dans votre stock. Approchez-vous d'une croix rouge et cliquez dessus pour faire sauter l'éboulis."],
+        ["Les croix rouges", "Elles marquent les éboulis qui bloquent des galeries plus profondes. Derrière : des gisements plus riches et de nouveaux achats au registre."],
+        ["Le registre", "Le livre rouge sur le bureau (touche B). On y achète le matériel : pioche, sac, wagons, machines…"],
+        ["L'opposition", "Sérioja, un ancien camarade du Goulag, glisse des lettres secrètes dans le wagon. L'aider peut vous faire fuir à l'Ouest… ou vous envoyer en camp."],
+        ["Le KGB", "La police politique. Ses agents en manteau gris surveillent tout le monde, même votre famille."],
     ] as [string, string][],
 
     /** Plan 1 : écran noir, texte tapé à la machine, ligne par ligne. */
@@ -64,11 +77,12 @@ export const INTRO_TEXTS = {
         skip: "Je connais le travail",
         steps: [
             "Prenez votre poste, camarade. Marchez avec Z Q S D ; maintenez le clic et glissez pour regarder.",
-            "Approchez-vous d'un gisement de minerai et cliquez dessus pour le piocher.",
+            "Approchez-vous d'un gisement de minerai (les rochers brillants) et cliquez dessus. Restez appuyé (ou sur Espace) pour piocher en continu.",
             "Portez le sac au wagon, à quai, et cliquez dessus pour le vider.",
             "Tirez le levier près de la porte (clic ou Espace) : le convoi part.",
             "Le convoi monte à la surface. Vous êtes payé à chaque livraison.",
             "Ouvrez le registre rouge sur le bureau (ou B) : c'est là que l'on demande du matériel.",
+            "En haut de l'écran : le Plan du Parti, votre quota de minerai à livrer avant la fin du chrono. Échap met le jeu en pause et explique tous les mots du jeu.",
         ],
         done: "Instruction terminée. Le Parti compte sur vous, camarade Volkov.",
     },

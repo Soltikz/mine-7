@@ -442,6 +442,19 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
     if (Math.hypot(root.position.x - tx, root.position.z - tz) > REACH) return;
     startAnim(kind, point, id, tx, tz);
 }
+/** Le mineur est en plein geste (coup de pioche, levier…). Sert à enchaîner les coups quand on reste appuyé. */
+export const acting = (): boolean => anim !== null;
+/** Gisement le plus proche à portée de pioche (visible, pas épuisé), ou -1 s'il n'y en a aucun.
+    Sert à la touche Espace : elle pioche s'il y a un gisement à côté, sinon elle tire le levier. */
+export function nearestNode(): number {
+    let best = -1, bd = REACH;
+    nodes.forEach((n, i) => {
+        if (!n.root.isEnabled() || nodeDepleted(i)) return;
+        const d = Math.hypot(root.position.x - n.pos.x, root.position.z - n.pos.z);
+        if (d <= bd) { bd = d; best = i; }
+    });
+    return best;
+}
 function startAnim(kind: ActKind, point: Vector3 | null, id: number, tx: number, tz: number): void {
     const s = spotFor(kind, id);
     yaw = Math.atan2(tx - root.position.x, tz - root.position.z);    // le mineur se tourne vers ce qu'il vise
@@ -472,7 +485,8 @@ export function updateCharacter(dt: number): void {
     }
     // clavier : ZQSD / WASD / flèches
     let ix = 0, iz = 0;
-    if (keys.has("KeyA") || keys.has("KeyQ") || keys.has("ArrowLeft")) ix -= 1;
+    // (KeyA = la touche Q d'un clavier AZERTY : la touche A ne fait plus avancer le mineur)
+    if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
     if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
     if (keys.has("KeyW") || keys.has("KeyZ") || keys.has("ArrowUp")) iz += 1;
     if (keys.has("KeyS") || keys.has("ArrowDown")) iz -= 1;

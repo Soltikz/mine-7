@@ -2,3 +2,5 @@
 node_modules/
 # réglages locaux de l'assistant
 .claude/
+# clé de l'API fish.audio (voix) : ne jamais l'envoyer sur GitHub
+.env.local

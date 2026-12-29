@@ -212,7 +212,19 @@ function approach(dest: number, dt: number): number {
     return left - Math.abs(dx);
 }
 
+/* Porte tenue ouverte pour quelqu'un qui entre ou sort à pied (l'inspecteur) : sans cela il passerait à travers.
+   Seulement quand le convoi est à quai ; le reste du temps, c'est le convoi qui commande la porte. */
+let doorHold = false;
+export function holdDoor(open: boolean): void {
+    if (doorHold === open) return;
+    doorHold = open;
+    if (st === "IDLE_LOADING") doorTarget = open ? 1 : 0;
+}
+/** La porte est (presque) entièrement levée. */
+export const doorIsOpen = (): boolean => doorOpen > 0.95;
+
 export function updateCart(dt: number): void {
+    if (doorHold && st === "IDLE_LOADING") doorTarget = 1;
     // porte
     doorOpen += Math.sign(doorTarget - doorOpen) * Math.min(Math.abs(doorTarget - doorOpen), dt / 0.8);
     mineDoor.position.y = doorOpen * 2.35;

@@ -1,4 +1,5 @@
 import letters from "../data/letters.json";
+import { WARN } from "../data/LetterTexts.ts";
 import { bus } from "../core/EventBus.ts";
 import { applyEffects, state, type Effects } from "../core/GameState.ts";
 
@@ -56,22 +57,19 @@ function warnings(): void {
         pushLetter(l);
     };
     if (state.stateSuspicion > 60) once("purge", {
-        id: "purge", kind: "directive", from: "Comité de sécurité de l'État", title: "Avertissement",
-        text: "Votre dossier est examiné. Votre loyauté est mise en doute. Le prochain écart sera le dernier.",
+        id: "purge", kind: "directive", ...WARN.purge,
         options: [{ label: "Je suis fidèle au Parti", effects: { suspicion: 4, morale: -3 } }],
     });
     // la famille vous en veut : Micha, chez les Pionniers, pourrait répéter ce qu'il entend à la maison
     if (state.familyMorale < 25) once("micha", {
-        id: "micha", kind: "family", from: "Ta femme, Nadejda", title: "Micha a parlé",
-        text: "Micha a raconté à son maître d'école que tu ne crois plus au Plan. Il dit qu'un bon Pionnier doit tout dire.\n\nJe ne le reconnais plus. Nous ne te reconnaissons plus.",
+        id: "micha", kind: "family", ...WARN.micha,
         options: [
             { label: "Envoyer 60 ₽ et une longue lettre", effects: { roubles: -60, morale: 18 } },
             { label: "Lui faire peur pour qu'il se taise", effects: { morale: -8, suspicion: 6 } },
         ],
     });
     if (state.familyHealth < 25) once("sante", {
-        id: "sante", kind: "family", from: "Ta mère", title: "Ils ont froid",
-        text: "Le petit ne se lève plus. Nadia donne sa part de pain aux enfants. S'il te plaît, mon fils.",
+        id: "sante", kind: "family", ...WARN.sante,
         options: [
             { label: "Envoyer 70 ₽ tout de suite", effects: { roubles: -70, health: 25 } },
             { label: "Je ne peux rien envoyer", effects: { health: -5, morale: -6 } },

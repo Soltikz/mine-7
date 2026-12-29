@@ -5,6 +5,8 @@ import { floatScreen } from "./FloatText.ts";
 import { currentLetter, pendingCount } from "../gameplay/NarrativeEngine.ts";
 import { openLetter } from "./LetterModal.ts";
 import { paper } from "./IntroSound.ts";
+import { notice } from "./Notice.ts";
+import { PLAN_COUNT } from "../gameplay/Plan.ts";
 
 const $ = (id: string) => document.getElementById(id)!;
 /* Interface réduite : seulement l'argent (roubles), le sac à dos et le convoi, plus les messages d'aide. */
@@ -12,6 +14,7 @@ const el = {
     roubles: $("roubles"), pack: $("pack"), packBar: $("packBar") as HTMLElement,
     ore: $("ore"), oreBar: $("oreBar") as HTMLElement, cartLbl: $("cartLbl"), toasts: $("toasts"),
     mailbox: $("mailbox") as HTMLButtonElement, mailN: $("mailN"),
+    planBox: $("planBox"), planLbl: $("planLbl"), planVal: $("planVal"), planBar: $("planBar") as HTMLElement, planTime: $("planTime"),
 };
 
 /* Rappel du courrier : une case « Courrier » apparaît dans le HUD tant qu'une lettre attend,
@@ -26,7 +29,9 @@ function updateMail(): void {
     el.mailbox.classList.toggle("secret", currentLetter()?.kind === "secret");
     if (n > lastCount) {
         paper();
-        toast(currentLetter()?.kind === "secret" && n === 1 ? "Un papier plié était glissé dans le wagon…" : "Une lettre est arrivée.");
+        // grand message au centre : on ne peut pas rater une lettre
+        if (currentLetter()?.kind === "secret" && n === 1) notice("Un papier plié dans le wagon…", "Appuyez sur E pour le lire.", "mail", 4.5);
+        else notice("Vous avez reçu une lettre", "Appuyez sur E (ou cliquez sur « Courrier » en haut) pour la lire.", "mail", 4.5);
     }
     lastCount = n;
 }
@@ -57,7 +62,15 @@ export function updateHUD(): void {
     if (Math.floor(state.pack) > Math.floor(prev.pack)) pop(el.pack);
     if (Math.floor(state.currentOre) > Math.floor(prev.ore)) pop(el.ore);
     prev = { roubles: state.roubles, pack: state.pack, ore: state.currentOre };
-    // (plus de ligne d'aide à l'écran : le but du jeu est expliqué par la cinématique et le tutoriel)
+    // Plan en cours : numéro, minerai livré / quota, barre de progression et temps restant (clignote sous 1 minute)
+    const p = state.plan;
+    el.planBox.hidden = p.dur === 0;
+    el.planLbl.textContent = `Plan du Parti n°${p.n + 1} / ${PLAN_COUNT}`;
+    el.planVal.textContent = `${fmt(p.done)} / ${fmt(p.goal)} livrés`;
+    el.planBar.style.width = Math.min(100, (p.done / Math.max(1, p.goal)) * 100) + "%";
+    const left = Math.max(0, Math.ceil(p.left));
+    el.planTime.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    el.planBox.classList.toggle("late", left <= 60);
 }
 
 function toast(msg: string): void {
