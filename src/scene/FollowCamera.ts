@@ -30,6 +30,18 @@ export function clampedRadius(tx: number, ty: number, tz: number, alpha: number,
     return r;
 }
 
+/** Distance libre (jusqu'à max) entre ce point et un mur, dans la direction donnée par les angles alpha / beta.
+    On avance par pas de 0,2 m depuis le point regardé : on s'arrête au premier pas qui sort de la galerie,
+    pour que la caméra ne passe jamais derrière un mur (utilisé par la présentation des achats). */
+export function freeRadius(tx: number, ty: number, tz: number, alpha: number, beta: number, max: number): number {
+    const sb = Math.sin(beta), cb = Math.cos(beta);
+    let r = 0.4;
+    for (; r < max; r += 0.2) {
+        if (!inside(tx + Math.cos(alpha) * sb * r, ty + cb * r, tz + Math.sin(alpha) * sb * r)) return Math.max(0.4, r - 0.45);
+    }
+    return max;
+}
+
 export function updateCamera(dt: number): void {
     const p = charPos();
     const k = Math.min(1, dt * 8);

@@ -1,12 +1,13 @@
-import { Vector3 } from "@babylonjs/core";
+import { Ray, Vector3 } from "@babylonjs/core";
 import { bus } from "../core/EventBus.ts";
 import { state } from "../core/GameState.ts";
-import { camera } from "../scene/MineScene.ts";
+import { camera, scene } from "../scene/MineScene.ts";
 import { charPos } from "../scene/Character.ts";
 import { cartX } from "../scene/CartController.ts";
 import { EXTR_X, RAIL_Z } from "../scene/EnvironmentBuilder.ts";
 import type { UpgradeId } from "../gameplay/Upgrades.ts";
 import { closeBook } from "./UpgradeModal.ts";
+import { freeRadius } from "../scene/FollowCamera.ts";
 import { notice } from "./Notice.ts";
 
 /* Présentation d'un achat : juste après une réquisition au registre, la caméra va montrer pendant
@@ -36,6 +37,37 @@ const DUR = 4.5;                       // durée de la présentation (secondes)
 let t = -1;                            // temps écoulé (-1 : pas de présentation)
 let target = Vector3.Zero();           // ce que la caméra regarde
 let saved: { a: number; b: number; r: number; tgt: Vector3 } | null = null;
+let center = 0;
+let curR = -1;                         // distance actuelle de la caméra (lissée, pour éviter les à-coups)                        // angle du milieu de l'arc parcouru par la caméra
+const BETA = 1.2;                      // hauteur de vue (angle depuis la verticale)
+const ARC = 0.9, R_MAX = 5.2;          // largeur de l'arc (radians) et distance maximale à l'objet
+
+/** Place libre dans une direction : ni mur de la galerie (freeRadius), ni poutre, étai ou autre objet du décor
+    entre l'objet et la caméra (on lance un rayon et on s'arrête 0,3 m avant le premier objet touché). */
+function room(tgt: Vector3, a: number): number {
+    const r = freeRadius(tgt.x, tgt.y, tgt.z, a, BETA, R_MAX);
+    const dir = new Vector3(Math.cos(a) * Math.sin(BETA), Math.cos(BETA), Math.sin(a) * Math.sin(BETA));
+    // on part à 0,8 m de l'objet pour ne pas toucher l'objet filmé lui-même
+    const start = tgt.add(dir.scale(0.8));
+    const hit = scene.pickWithRay(new Ray(start, dir, r), m => m.isEnabled() && m.isVisible && m.name !== "floor" && !m.skeleton);
+    return hit?.hit ? Math.min(r, 0.8 + hit.distance - 0.3) : r;
+}
+
+/** Choisit d'où filmer : on essaie 32 directions autour de l'objet et on garde celle où l'arc entier
+    a le plus de place libre (pas de mur entre la caméra et l'objet). À égalité, on préfère rester
+    proche de l'angle de la caméra du jeu, pour que le mouvement soit naturel. */
+function bestCenter(tgt: Vector3, prefer: number): number {
+    let best = prefer, bestScore = -1;
+    for (let i = 0; i < 32; i++) {
+        const a = prefer + (i / 32) * Math.PI * 2;
+        // place libre sur l'arc : le pire des trois points (début, milieu, fin)
+        const space = Math.min(...[-ARC / 2, -ARC / 4, 0, ARC / 4, ARC / 2].map(d => room(tgt, a + d)));
+        const turn = Math.abs(Math.atan2(Math.sin(a - prefer), Math.cos(a - prefer)));
+        const score = space - turn * 0.15;
+        if (score > bestScore) { bestScore = score; best = a; }
+    }
+    return best;
+}
 
 export const showcaseActive = (): boolean => t >= 0;
 
@@ -55,7 +87,8 @@ bus.on("UPGRADED", (id) => {
     // on garde la place de la caméra du jeu, pour l'y remettre à la fin
     saved = { a: camera.alpha, b: camera.beta, r: camera.radius, tgt: camera.target.clone() };
     target = where(s.where);
-    t = 0;
+    center = bestCenter(target, camera.alpha);
+    t = 0; curR = -1;
     notice(s.title, s.text, "info", DUR - 0.4);
 });
 
@@ -64,10 +97,13 @@ export function updateShowcase(dt: number): void {
     if (t < 0) return;
     t += dt;
     const k = Math.min(1, t / DUR);
-    const ang = -Math.PI / 2 - 0.5 + k * 0.9;          // petit arc de cercle devant l'objet
-    const r = 5.2 - k * 0.8;
+    const ang = center - ARC / 2 + k * ARC;            // petit arc de cercle autour de l'objet
+    // distance : on se rapproche doucement, mais jamais au-delà du premier mur dans cette direction
+    const r = Math.min(R_MAX - k * 0.8, room(target, ang));
     camera.target.copyFrom(target);
-    camera.setPosition(new Vector3(target.x + Math.cos(ang) * r, target.y + 1.6, target.z + Math.sin(ang) * r));
+    // on rapproche tout de suite si un mur gêne, mais on ne recule que doucement
+    curR = curR < 0 || r < curR ? r : curR + (r - curR) * Math.min(1, dt * 3);
+    camera.alpha = ang; camera.beta = BETA; camera.radius = curR;
     if (t >= DUR) {
         t = -1;
         if (saved) {
