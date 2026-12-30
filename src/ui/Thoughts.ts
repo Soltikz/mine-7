@@ -57,3 +57,5 @@ bus.on("INSPECTION_WARN", () => think("inspection", true));
 bus.on("PLAN_RESULT", (ok) => think(ok ? "planOk" : "planFailed", true));
 bus.on("PACK_FULL", () => think("packFull"));
 bus.on("RESET", () => { started = false; firstOre = false; cool = 0; el.classList.remove("on"); });
+// une fin commence : on efface la pensée en cours (elle restait affichée par-dessus la cinématique)
+bus.on("ENDING", () => { el.classList.remove("on"); hideT = 0; });

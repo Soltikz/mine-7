@@ -6,6 +6,7 @@
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+let soundVol = 1;          // réglage du joueur (menu pause), de 0 à 1
 let windNodes: { src: AudioBufferSourceNode; gain: GainNode; lfo: OscillatorNode } | null = null;
 
 /** Crée le contexte audio (à appeler pendant un clic) et prépare 2 secondes de bruit blanc réutilisable. */
@@ -13,12 +14,15 @@ export function startAudio(): void {
     if (ctx) { void ctx.resume(); return; }
     ctx = new AudioContext();
     master = ctx.createGain();
-    master.gain.value = 0.8;
+    master.gain.value = 0.8 * soundVol;
     master.connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
+
+/** Volume général des sons (0 à 1), réglé dans le menu pause. */
+export function setSoundVolume(v: number): void { soundVol = v; if (master) master.gain.value = 0.8 * v; }
 
 /** Source de bruit blanc qui commence à l'instant « at ». */
 function noise(at: number, loop = false): AudioBufferSourceNode {

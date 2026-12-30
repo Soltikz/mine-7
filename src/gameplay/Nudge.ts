@@ -22,9 +22,10 @@ export function updateNudge(dt: number): void {
     checkT -= dt; remindT -= dt;
     if (checkT > 0) return;
     checkT = 1;                                              // une vérification par seconde suffit
-    if (state.ending || state.tutoStep < 99) return;
+    // (pendant une fin ou le tutoriel : le registre ne s'illumine pas)
+    const quiet = state.ending || state.tutoStep < 99;
     // achat possible le plus cher (le plus utile, en général)
-    const can = UPGRADES.filter(u => status(u).can).sort((a, b) => status(b).cost - status(a).cost)[0];
+    const can = quiet ? undefined : UPGRADES.filter(u => status(u).can).sort((a, b) => status(b).cost - status(a).cost)[0];
     if (!!can !== lit) {
         lit = !!can;
         for (const m of book) { if (lit) highlight.addMesh(m as never, new Color3(1, 0.3, 0.2)); else highlight.removeMesh(m as never); }
@@ -37,3 +38,5 @@ export function updateNudge(dt: number): void {
 }
 // juste après un achat, on laisse tranquille un moment
 bus.on("UPGRADED", () => { remindT = 120; });
+// une fin commence : le registre s'éteint (la boucle du jeu ne tourne plus pendant les cinématiques)
+bus.on("ENDING", () => { lit = false; for (const m of book) highlight.removeMesh(m as never); });

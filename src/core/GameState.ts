@@ -84,7 +84,7 @@ const fresh = (): State => ({
     plan: { n: 0, goal: 0, done: 0, left: 0, dur: 0 }, plansOk: 0, plansFailed: 0,
     net: { status: "none", done: 0, mission: null, prog: 0, refused: 0, nextLetter: 300 },
     secretNote: false, hideoutOpen: false, hidFugitive: false, hidOre: 0, hidDynamite: 0, skim: 0, warned: [],
-    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0 },
+    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0 },
     cartBusy: false, riding: false, ending: null, usedLetters: [],
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,
@@ -267,6 +267,7 @@ function checkEndings(): void {
 }
 export const checkEndingsNow = checkEndings;
 
+let autoT = 0;                 // attente avant le départ automatique du convoi plein
 export function tick(dt: number): void {
     if (state.ending) return;
     state.playTime += dt;
@@ -274,6 +275,11 @@ export function tick(dt: number): void {
     if (state.lv.drill > 0 && state.machineBroken === 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
     // brigade de choc : des ouvriers remplissent le sac du contremaître
     if (state.packRate > 0) state.pack = Math.min(state.packCap, state.pack + state.packRate * dt);
+    // aiguilleur (achat « signal ») : convoi plein et à quai, il part tout seul après une seconde et demie
+    if (state.lv.signal > 0 && !state.cartBusy && !state.riding && state.wagonDerailed === 0 && state.currentOre >= state.cartCapacity - 0.01) {
+        autoT += dt;
+        if (autoT >= 1.5) { autoT = 0; if (dispatch()) bus.emit("NOTICE", { t: "Convoi plein : départ !", s: "L'aiguilleur a tiré le levier.", kind: "info" }); }
+    } else autoT = 0;
     saveT += dt;
     if (saveT > 5) { saveT = 0; save(); }
 }

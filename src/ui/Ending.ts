@@ -4,7 +4,7 @@ import { resetGame, state, type EndingId } from "../core/GameState.ts";
 import { camera } from "../scene/MineScene.ts";
 import { RAIL_Z, trackZ, X_DOOR } from "../scene/EnvironmentBuilder.ts";
 import { cartState, cartX, cineDepart, cineDock, holdDoor, seatPose, updateCart } from "../scene/CartController.ts";
-import { cineSit, cineStand } from "../scene/Character.ts";
+import { cineGear, cineSit, cineStand } from "../scene/Character.ts";
 import { frame as photoFrame, medal, setAlarm, setPhotoOverride, updateStatusProps } from "../scene/StatusProps.ts";
 import { macha, micha, nadia, placeFigure, placeGuard, placeInspector, posterPoint, seriozha, setFlag, setTarp, updateStoryProps, type Figure } from "../scene/StoryProps.ts";
 import { setAlert, setPower, updateLights } from "../scene/LightingFX.ts";
@@ -134,7 +134,7 @@ const WALK = 6;
 /* Arrestation : les agents emmènent le mineur comme un prisonnier, l'inspecteur devant, le second agent à son côté,
    le long de ce trajet (du bureau jusqu'à la porte de la mine), entre ESC0 et ESC1 secondes. */
 const ESC = [v(M.x, 0, M.z), v(1.0, 0, 0.8), v(4.4, 0, 0.9)];
-const ESC0 = 9.0, ESC1 = 12.8, ESC_SPEED = 1.5;
+const ESC0 = 9.0, ESC1 = 14.6, ESC_SPEED = 1.0;      // marche lente : 5,6 m en 5,6 s
 /** Point du trajet d'arrestation à la distance s (avant le départ, s < 0 : on reste au point de départ). */
 function escAt(s: number): Vector3 {
     let d = Math.max(0, s);
@@ -268,7 +268,7 @@ function buildEscape(alone: boolean): void {
 }
 
 function buildGoulag(): void {
-    end = 31;
+    end = 33.2;
     const why = GOULAG.why[id] ?? GOULAG.why.goulag;
     // le mineur attend devant le bureau, puis il est emmené vers la porte, encadré par les deux agents ;
     // après le noir, il n'est plus là (on le pose loin, hors champ)
@@ -287,7 +287,8 @@ function buildGoulag(): void {
             // pendant la première seconde, chacun rejoint sa place depuis l'endroit où il attendait
             const s = (t - ESC0) * ESC_SPEED, d = escDir(s), side = v(d.z, 0, -d.x);
             const k = Math.min(1, (t - ESC0) / 1.0);
-            const pi = lerp(INSP.to, escAt(s + 1.2), k), pg = lerp(GUARD.to, escAt(s).add(side.scale(0.75)), k);
+            // (l'agent marche un demi-pas derrière et sur le côté : avant, il était collé au prisonnier)
+            const pi = lerp(INSP.to, escAt(s + 1.3), k), pg = lerp(GUARD.to, escAt(s - 0.7).add(side.scale(0.6)), k);
             const ry = Math.atan2(d.x, d.z);
             placeInspector(true, pi.x, pi.z, ry, t);
             placeGuard(true, pg.x, pg.z, ry, t + 0.3);
@@ -309,11 +310,13 @@ function buildGoulag(): void {
         { start: 0, dur: 7, fadeIn: true, pose: (k) => ({ pos: lerp(v(-2.8, 2.6, 2.0), v(-2.0, 2.3, 1.3), k), tgt: v(1.2, 1.3, -1.0) }) },
         // face à face, par-dessus l'épaule du mineur
         { start: 7, dur: 2, pose: (k) => ({ pos: lerp(v(M.x - 1.5, 2.05, M.z - 0.55), v(M.x - 1.15, 1.95, M.z - 0.45), k), tgt: v(1.75, 1.8, -1.2) }) },
-        // l'arrestation : vue depuis le fond du quai, le prisonnier est emmené vers la porte
-        { start: 9, dur: 3.8, pose: (k) => { const p = escAt(k * (ESC1 - ESC0) * ESC_SPEED); return { pos: v(-3.2, 2.5, 2.6), tgt: v(p.x, 1.2, p.z) }; } },
+        // l'arrestation : on suit le prisonnier, sans pioche ni sac, emmené vers la porte entre les deux agents
+        { start: 9, dur: 3, pose: (k) => { const p = escAt(k * 3 * ESC_SPEED); return { pos: v(-1.4, 2.2, 3.0), tgt: v(p.x, 1.2, p.z) }; } },
+        // puis vu depuis la porte : ils arrivent vers nous, et sortent
+        { start: 12, dur: 2.6, pose: (k) => { const p = escAt((3 + k * 2.6) * ESC_SPEED); return { pos: v(5.2, 2.0, 2.4), tgt: v(p.x, 1.3, p.z) }; } },
         // le bureau : le cadre tombe et se brise
-        { start: 13.2, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
-        { start: 18.8, dur: 12.2, hold: true, pose: () => deskShot(0) },
+        { start: 15.4, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
+        { start: 21.0, dur: 12.2, hold: true, pose: () => deskShot(0) },
     ];
     cues = [
         { at: 0, run: () => { setAlarm(true); setAlert(true); } },
@@ -322,13 +325,14 @@ function buildGoulag(): void {
         { at: 6.2, run: () => say("") },
         { at: 8.0, run: () => say(GOULAG.order) },
         { at: 8.6, run: () => holdDoor(true) },                    // on lève la porte : le prisonnier va sortir
-        { at: 12.4, run: () => { say(""); toBlack(true, 0.6); setAlert(false); holdDoor(false); } },
-        { at: 13.0, run: () => snd.doorSlam() },
-        { at: 14.4, run: () => { fall = 0; snd.creak(); } },
-        { at: 18.6, run: () => toBlack(true, 0.5) },
-        { at: 19.4, run: () => typeLine(why[0]) },
-        { at: 22.4, run: () => typeLine(why[1]) },
-        { at: 26.4, run: () => { typeLine(GOULAG.last); snd.chord(4.5); } },
+        { at: 9.0, run: () => cineGear(false) },                   // on lui a pris sa pioche et son sac
+        { at: 14.6, run: () => { say(""); toBlack(true, 0.6); setAlert(false); holdDoor(false); } },
+        { at: 15.2, run: () => snd.doorSlam() },
+        { at: 16.6, run: () => { fall = 0; snd.creak(); } },
+        { at: 20.8, run: () => toBlack(true, 0.5) },
+        { at: 21.6, run: () => typeLine(why[0]) },
+        { at: 24.6, run: () => typeLine(why[1]) },
+        { at: 28.6, run: () => { typeLine(GOULAG.last); snd.chord(4.5); } },
     ];
 }
 

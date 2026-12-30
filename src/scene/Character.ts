@@ -605,6 +605,9 @@ function endAnim(): void { anim = null; }
    - cineSit(false) : fin de l'intro, il retrouve sa place et sa pose d'avant. */
 const CINE_T = 1.0;                                  // durée d'un coup en boucle (geste de 0,9 s + petite pause)
 let cineHome: Vector3 | null = null, cineYaw = 0, cineT = 0;
+/** Cinématiques : montre ou cache la pioche et le sac (le prisonnier emmené au Goulag n'a plus ses outils). */
+export function cineGear(on: boolean): void { pick.setEnabled(on); sack.setEnabled(on); }
+bus.on("RESET", () => cineGear(true));
 export function cineSit(on: boolean): void {
     swing = null; blendW = 0;
     if (!on) {

@@ -27,6 +27,7 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     bin: { where: "cart", title: "Un wagon de plus", text: "Le convoi emporte plus de minerai à chaque voyage." },
     planks: { where: "cart", title: "Rehausses en planches", text: "Chaque wagon contient 4 minerais de plus." },
     loco: { where: "cart", title: "Locotracteur électrique", text: "Le convoi roule plus vite : les livraisons reviennent plus tôt." },
+    signal: { where: "cart", title: "Aiguilleur", text: "Dès que les wagons sont pleins, le convoi part tout seul : plus besoin de revenir tirer le levier." },
     relay: { where: "tram", title: "Wagonnet de l'extracteur", text: "Sur son rail au plafond, la benne apporte seule le minerai de l'extracteur et le vide dans votre convoi à quai. Le levier reste à vous." },
     sort: { where: "cart", title: "Triage du minerai", text: "Le minerai trié est payé plus cher à chaque livraison." },
     boots: { where: "miner", title: "Bottes cloutées", text: "Le mineur marche plus vite." },

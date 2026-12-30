@@ -1,4 +1,4 @@
-export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade";
+export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal";
 
 export interface UpgradeDef {
     id: UpgradeId;
@@ -28,10 +28,12 @@ export const UPGRADES: UpgradeDef[] = [
     { id: "loco", about: "Un petit locotracteur électrique remplace les chevaux. Le convoi part et revient plus vite.", chap: 2, name: "Locotracteur électrique", base: 60, growth: 1.7, max: 12, desc: l => `Convoi plus rapide (×${(1 + 0.25 * l).toFixed(2)})` },
     // (identifiant « relay » gardé pour les anciennes sauvegardes ; c'était le « convoi automatique »)
     { id: "relay", about: "Une benne suspendue à un rail sous les poutres. Elle apporte seule le minerai de l'extracteur jusqu'au convoi.", chap: 3, name: "Wagonnet de l'extracteur", base: 120, growth: 1.8, max: 5, desc: l => l ? `Benne suspendue sur son propre rail : ${6 + 4 * l} minerais par voyage, vidés dans votre convoi à quai` : "Une benne suspendue au plafond apporte seule le minerai de l'extracteur jusqu'au convoi à quai" },
+    // départ automatique : le convoi plein part tout seul (le levier se tire sans le contremaître)
+    { id: "signal", about: "Un aiguilleur posté près de la porte surveille les bennes. Dès que le convoi est plein, il tire le levier à votre place.", chap: 2, name: "Aiguilleur : départ automatique", base: 160, growth: 1, max: 1, desc: l => l ? "Acquis : dès que les wagons sont pleins, le convoi part tout seul" : "Achat unique : quand les wagons sont pleins, le convoi part tout seul vers la surface, sans tirer le levier" },
     { id: "sort", about: "Une équipe trie le minerai avant la livraison. Le minerai pur est payé plus cher par le Parti.", chap: 2, name: "Triage de minerai pur", base: 50, growth: 1.8, max: 12, desc: l => `Le minerai trié est payé plus cher : chaque minerai livré rapporte 0,5 ₽ de plus. Aujourd'hui : ${(2 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ par minerai, ${(2.5 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ au niveau suivant.` },
     // achats débloqués en agrandissant la mine
     { id: "boots", about: "Des semelles cloutées qui accrochent sur la roche mouillée. On marche plus vite sans glisser.", chap: 1, zone: 1, name: "Bottes de mineur cloutées", base: 80, growth: 1.6, max: 5, desc: l => `+12 % de vitesse de marche (actuel : ×${(1 + 0.12 * l).toFixed(2)})` },
-    { id: "rich", about: "Des géologues de Sverdlovsk viennent sonder la roche. Ils indiquent où se trouvent les filons les plus riches.", chap: 4, zone: 2, name: "Prospection géologique", base: 150, growth: 1.7, max: 8, desc: l => `Gisements plus riches (+3 minerais) et qui repoussent plus vite (${Math.round(30 / (1 + 0.35 * l))} s)` },
+    { id: "rich", about: "Des géologues de Sverdlovsk viennent sonder la roche. Ils indiquent où se trouvent les filons les plus riches.", chap: 4, zone: 2, name: "Prospection géologique", base: 150, growth: 1.7, max: 8, desc: l => `Gisements plus riches (+3 minerais) et qui repoussent plus vite (${Math.round(14 / (1 + 0.35 * l))} s)` },
     { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
     { id: "brigade", about: "Une équipe de travailleurs de choc, qui veulent battre les records. Ils remplissent votre sac pendant que vous travaillez.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
 ];
