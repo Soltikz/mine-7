@@ -17,10 +17,8 @@ export interface OreNode {
     poor: boolean;
     /** Cristaux du gisement, pour changer leur matériau quand il repousse (riche ou pauvre). */
     crystals: { mesh: Mesh; good: Material }[];
-    /** Durée totale de la repousse en cours (pour la jauge). */
+    /** Durée totale de la repousse en cours (pour le message « il repousse dans N s »). */
     regrow: number;
-    /** Jauge au-dessus du gisement : fond sombre et barre de remplissage. */
-    bar: TransformNode; fill: Mesh;
 }
 export const nodes: OreNode[] = [];
 const MAX_HP = 14;
@@ -43,14 +41,6 @@ function setPoor(n: OreNode, poor: boolean): void {
     for (const c of n.crystals) c.mesh.material = poor ? poorMat : c.good;
     n.glow.getChildMeshes().forEach(m => m.visibility = poor ? 0.35 : 1);   // halo très faible : il brille moins
 }
-/* matériaux des jauges : couleurs pleines, non éclairées, pour rester lisibles dans l'ombre */
-function flat(name: string, hex: string): Material {
-    const m = mat(name, hex, { emissive: Color3.FromHexString(hex) });
-    m.disableLighting = true;
-    return m;
-}
-const barBack = flat("barBack", "#14110e"), barOre = flat("barOre", "#ff9a3c"), barUranium = flat("barUranium", "#7dff6a");
-const barPoor = flat("barPoor", "#9a958e"), barRegrow = flat("barRegrow", "#5a8ad0");
 const veinGlow = mat("veinGlow", "#ffb060", { emissive: new Color3(0.9, 0.45, 0.15) });
 veinGlow.alpha = 0.16;
 veinGlow.disableLighting = true;
@@ -104,20 +94,10 @@ while (made < Z.nodeCount && guard++ < 800) {
     hit.parent = root;
     hit.visibility = 0.001;
     hit.metadata = { act: "node", id: nodes.length };
-    // jauge : ce qu'il reste dans le gisement (ou, s'il est épuisé, l'avancée de la repousse)
-    const bar = new TransformNode("nodeBar", scene);
-    bar.parent = root;
-    bar.position.y = 1.55;
-    bar.billboardMode = Mesh.BILLBOARDMODE_ALL;              // toujours tournée vers la caméra
-    const back = MeshBuilder.CreatePlane("nodeBarBack", { width: 0.9, height: 0.12 }, scene);
-    back.material = barBack; back.parent = bar; back.isPickable = false;
-    const fill = MeshBuilder.CreatePlane("nodeBarFill", { width: 0.86, height: 0.08 }, scene);
-    fill.parent = bar; fill.position.z = -0.01; fill.isPickable = false;
-    fill.setPivotPoint(new Vector3(-0.43, 0, 0));            // la barre se remplit de gauche à droite
     made++;
     root.setEnabled(zoneOpen(Z.id));
     const hp = Math.round(MAX_HP * ZONE_RICH[Z.id]);
-    const node: OreNode = { id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0, poor: false, crystals, regrow: RESPAWN, bar, fill };
+    const node: OreNode = { id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0, poor: false, crystals, regrow: RESPAWN };
     setPoor(node, r() < POOR_CHANCE(Z.id));
     nodes.push(node);
 }
@@ -145,20 +125,9 @@ function setLook(n: OreNode): void {
 /** Secondes avant que le gisement « id » repousse (0 s'il n'est pas épuisé). */
 export const regrowLeft = (id: number): number => Math.max(0, nodes[id]?.hp > 0 ? 0 : nodes[id]?.timer ?? 0);
 
-/** Couleur de la jauge selon le minerai : orange (fer), vert (uranium), gris (minerai pauvre), bleu (repousse). */
-function barColor(n: OreNode): Material { return n.hp <= 0 ? barRegrow : n.poor ? barPoor : isUranium(n.zone) ? barUranium : barOre; }
-
-/** Appelé à chaque image. near : position du mineur (les jauges ne s'affichent que près de lui). */
-export function updateNodes(dt: number, near?: Vector3): void {
+/** Appelé à chaque image : les gisements tressaillent sous les coups et repoussent une fois épuisés. */
+export function updateNodes(dt: number): void {
     for (const n of nodes) {
-        // jauge visible à moins de 7 m du mineur
-        const show = !!near && Math.hypot(near.x - n.pos.x, near.z - n.pos.z) < 7;
-        n.bar.setEnabled(show);
-        if (show) {
-            const k = n.hp > 0 ? n.hp / n.max : 1 - n.timer / Math.max(0.1, n.regrow);
-            n.fill.scaling.x = Math.max(0.02, k);
-            n.fill.material = barColor(n);
-        }
         // tressaillement : le gisement s'écrase un peu puis reprend sa forme
         if (n.kick > 0) {
             n.kick = Math.max(0, n.kick - dt * 5);

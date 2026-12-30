@@ -310,7 +310,7 @@ function frame(dt: number): void {
     tick(dt);
     updateCart(dt);
     updateCharacter(dt);
-    updateNodes(dt, charPos());
+    updateNodes(dt);
     updateRats(dt, t);
     updateDebris(dt);
     updateZoneCarts(dt);

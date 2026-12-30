@@ -5,6 +5,7 @@ import { ceilingHeight } from "./Cave.ts";
 
 /* Modèle GLB importé et animé (Quaternius, licence CC0, via poly.pizza) :
    - Bat.glb : chauve-souris, animation « Bat_Flying » jouée en boucle.
+   (Rat.glb, le rat animé, est chargé dans scene/Rats.ts, avec toStandard ci-dessous.)
    Le contremaître est seul dans la mine : aucun autre personnage n'est ajouté.
    Le suffixe « ?inline » demande à Vite d'intégrer le fichier dans le code sous forme de data URL (base64) :
    ainsi le build fonctionne aussi en ouvrant index.html directement (file://), sans serveur. */
@@ -13,7 +14,7 @@ import batUrl from "../assets/models/Bat.glb?inline";
 /** Les matériaux PBR des GLB sont convertis en StandardMaterial pour être éclairés comme le reste de la mine
     (lumière ambiante de la scène + les deux lampes). Les couleurs glTF sont linéaires : on les repasse en gamma.
     « lift » remonte les couleurs trop sombres pour qu'on les devine dans la pénombre. */
-function toStandard(mats: Material[], lift = 0): Map<Material, StandardMaterial> {
+export function toStandard(mats: Material[], lift = 0): Map<Material, StandardMaterial> {
     const out = new Map<Material, StandardMaterial>();
     for (const m of mats) {
         const base = m instanceof PBRMaterial ? m.albedoColor.toGammaSpace() : new Color3(0.5, 0.5, 0.5);

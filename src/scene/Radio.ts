@@ -14,8 +14,9 @@ import { radio as crackle } from "../ui/IntroSound.ts";
 
 const root = new TransformNode("radio", scene);
 root.parent = deskRoot;
-root.position.set(1.05, 1.06, -0.3);
-root.rotation.y = -0.25;
+// au fond du bureau, entre le registre et la médaille : avant, elle était posée dans le cadre photo
+root.position.set(0.2, 1.06, -0.32);
+root.rotation.y = 0.12;
 box("radioCase", 0.5, 0.34, 0.26, woodDarkMat, 0, 0.17, 0, root);
 // haut-parleur : une toile sombre derrière une grille
 box("radioCloth", 0.26, 0.2, 0.01, mat("radioCloth", "#2a2420", {}), -0.08, 0.19, 0.131, root);
@@ -32,7 +33,7 @@ const ant = cyl("radioAntenna", 0.012, 0.5, darkIronMat, 0.2, 0.55, -0.08, root,
 ant.rotation.z = -0.35;
 
 /** Identifiant de l'objet cliquable (le mineur se tourne vers la radio). */
-export const radioId = addPropSpot(0.6 + 1.05, -2.7 - 0.3);
+export const radioId = addPropSpot(0.6 + 0.2, -2.7 - 0.32);
 for (const m of root.getChildMeshes()) m.metadata = { act: "prop", id: radioId };
 
 // sous-titre de la radio (en bas de l'écran, au-dessus des pensées de Volkov)
