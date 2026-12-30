@@ -45,14 +45,14 @@ bus.on("CART_READY", () => {
 export function fixDerail(): boolean {
     if (state.wagonDerailed <= 0) return false;
     state.wagonDerailed--;
-    if (state.wagonDerailed === 0) { notice("Wagon remis sur les rails", "Le convoi peut repartir.", "info", 3); bus.emit("WAGON_FIXED"); }
+    if (state.wagonDerailed === 0) bus.emit("WAGON_FIXED");   // (pas de message : on voit le wagon se remettre droit)
     return true;
 }
 /** Un coup de réparation sur l'extracteur. Renvoie vrai s'il y avait quelque chose à réparer. */
 export function fixMachine(): boolean {
     if (state.machineBroken <= 0) return false;
     state.machineBroken--;
-    if (state.machineBroken === 0) { notice("Extracteur réparé", "La machine repart.", "info", 3); bus.emit("MACHINE_FIXED"); }
+    if (state.machineBroken === 0) bus.emit("MACHINE_FIXED");   // (pas de message : le voyant repasse au vert)
     return true;
 }
 

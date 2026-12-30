@@ -5,15 +5,13 @@ import { floorHeight, rockLump } from "./Cave.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
 import { addMix, emptyMix, state, takeMix, type Mix } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
-import { cartState } from "./CartController.ts";
 
 /* Wagonnets de galerie : dans chaque galerie rouverte à la dynamite, un petit wagonnet attend près de l'entrée.
    On y vide son sac sur place (clic ou E) au lieu de traverser toute la mine jusqu'au convoi.
-   Le wagonnet rejoint le quai par une voie de service (qu'on ne voit pas) et verse son minerai dans le convoi
-   dès que celui-ci est à quai et qu'il reste de la place. */
+   Une benne suspendue à un rail sous le plafond vient prendre son minerai et l'emporte jusqu'à la trémie du quai,
+   qui le verse dans le convoi (voir scene/OreLines.ts) : on voit tout le trajet du minerai. */
 
 export const ZCART_CAP = 25;                // contenance d'un wagonnet de galerie
-const RATE = 4;                             // minerais versés dans le convoi par seconde
 const uraniumMat = mat("zcartUranium", "#7dff6a", {});
 const rigRed = mat("zrigRed", "#a8231a", { spec: 0.1 });
 const rigBrass = mat("zrigBrass", "#b08a36", { spec: 0.6 });
@@ -88,21 +86,26 @@ export function fillZcart(zone: number): number {
     state.pack -= n; c.ore += n; c.shake = 1;
     return n;
 }
+/** Minerai dans le wagonnet de la galerie « zone ». */
+export const zcartOre = (zone: number): number => get(zone)?.ore ?? 0;
+/** La benne suspendue prend n minerais dans le wagonnet ; renvoie ce qu'elle emporte (un peu de chaque sorte). */
+export function takeFromZcart(zone: number, n: number): Mix {
+    const c = get(zone);
+    if (!c || n <= 0) return emptyMix();
+    n = Math.min(n, c.ore);
+    const out = takeMix(c.mix, c.ore, n);
+    c.ore -= n; c.shake = Math.max(c.shake, 0.3);
+    if (c.ore < 0.01) { c.ore = 0; c.mix = emptyMix(); }
+    return out;
+}
 /** Raison d'un refus, pour le message : sac vide ou wagonnet plein. */
 export const zcartFull = (zone: number): boolean => (get(zone)?.ore ?? 0) >= ZCART_CAP - 0.5;
 
-/** Appelé à chaque image : les wagonnets versent leur minerai dans le convoi à quai, et se secouent quand on les remplit. */
+/** Appelé à chaque image : les extracteurs de galerie remplissent les wagonnets, qui se secouent quand on les remplit. */
 export function updateZoneCarts(dt: number): void {
-    const docked = cartState() === "IDLE_LOADING" && !state.cartBusy;
     for (const c of zcarts) {
         c.root.setEnabled(zoneOpen(c.zone));
         if (!zoneOpen(c.zone)) continue;
-        // transfert vers le convoi, s'il est à quai et pas plein
-        if (docked && c.ore > 0 && state.currentOre < state.cartCapacity) {
-            const n = Math.min(c.ore, RATE * dt, state.cartCapacity - state.currentOre);
-            addMix(state.convoyMix, takeMix(c.mix, c.ore, n));
-            c.ore -= n; state.currentOre += n;
-        }
         // l'extracteur de galerie remplit le wagonnet : 0,4 minerai/s par niveau (uranium au fond, fer ailleurs)
         const lv = rigLevel(c.zone);
         c.rig.setEnabled(lv > 0);
@@ -123,6 +126,6 @@ export function updateZoneCarts(dt: number): void {
     }
 }
 bus.on("RESET", () => { for (const c of zcarts) { c.ore = 0; c.mix = emptyMix(); } });
-// galerie tout juste ouverte : on signale son wagonnet (une fois la poussière retombée)
-bus.on("ZONE_OPENED", () => setTimeout(() => bus.emit("NOTICE", { t: "Wagonnet de galerie",
-    s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E), il apporte seul le minerai au convoi.", kind: "info" }), 6000));
+// première galerie ouverte : on explique son wagonnet (une seule fois, une fois la poussière retombée)
+bus.on("ZONE_OPENED", () => state.zones.length === 1 && setTimeout(() => bus.emit("NOTICE", { t: "Wagonnet de galerie",
+    s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E). Une benne suspendue emporte son minerai jusqu'à la trémie du quai, qui le verse dans le convoi.", kind: "info" }), 6000));

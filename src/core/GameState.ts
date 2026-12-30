@@ -234,8 +234,11 @@ bus.on("EXTRACTOR_LOAD", () => {
     if (n > 0) { state.extractorOre -= n; state.currentOre += n; state.convoyMix.iron += n; }
 });
 
+/** Verrous posés par d'autres parties du jeu : pendant la visite de l'inspecteur, sa draisine occupe la voie. */
+export const locks = { convoy: false };
+
 export function dispatch(): boolean {
-    if (state.ending || state.cartBusy) return false;
+    if (state.ending || state.cartBusy || locks.convoy) return false;
     if (state.riding) { return false; }
     if (state.currentOre < 1) { return false; }
     // un wagon déraillé bloque le départ (voir gameplay/Accidents.ts)
@@ -333,7 +336,7 @@ export function tick(dt: number): void {
     // aiguilleur (achat « signal ») : convoi plein et à quai, il part tout seul après une seconde et demie
     if (state.lv.signal > 0 && !state.cartBusy && !state.riding && state.wagonDerailed === 0 && state.currentOre >= state.cartCapacity - 0.01) {
         autoT += dt;
-        if (autoT >= 1.5) { autoT = 0; if (dispatch()) bus.emit("NOTICE", { t: "Convoi plein : départ !", s: "L'aiguilleur a tiré le levier.", kind: "info" }); }
+        if (autoT >= 1.5) { autoT = 0; dispatch(); }   // départ en silence, sans message
     } else autoT = 0;
     saveT += dt;
     if (saveT > 5) { saveT = 0; save(); }

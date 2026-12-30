@@ -35,6 +35,14 @@ const SP = 2.05;                      // distance entre deux voitures (centre à
 const HEAD_LOAD = X_LOAD + SP;        // à quai : le 1er wagon de minerai reste à X_LOAD, comme avant
 const oreWagons = () => Math.min(MAX_ORE_WAGONS, 1 + state.lv.bin);
 
+/* Les blocs de minerai dans les wagons prennent la couleur de ce que contient le convoi :
+   orange (fer), vert lumineux (uranium), gris terne (minerai pauvre), dans les mêmes proportions (state.convoyMix). */
+const wagonIron = mat("wagonIron", "#c8692a", { spec: 0.15, emissive: new Color3(0.12, 0.05, 0.01) });
+const wagonUranium = mat("wagonUranium", "#4ccf3c", { spec: 0.2, emissive: new Color3(0.05, 0.22, 0.04) });
+const wagonPoor = mat("wagonPoor", "#6d6a66", { spec: 0.05 });
+/** Valeur fixe de 0 à 1 propre à chaque bloc : elle décide de sa sorte selon les proportions du convoi. */
+const chunkDraw = (wagon: number, i: number): number => { const v = Math.sin(wagon * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+
 interface Car { root: TransformNode; wheels: TransformNode[]; chunks: Mesh[]; shown: number; planks: TransformNode[] }
 const cars: Car[] = [];
 
@@ -338,6 +346,13 @@ export function updateCart(dt: number): void {
         c.planks.forEach((p, L) => p.setEnabled(L < state.lv.planks));
         if (c.shown < want) { c.chunks[c.shown].setEnabled(true); c.shown++; }
         else if (c.shown > want) { c.shown--; c.chunks[c.shown].setEnabled(false); }
+        // couleur de chaque bloc visible : uranium, minerai pauvre ou fer, selon la part de chacun dans le convoi
+        const m = state.convoyMix, tot = m.poor + m.iron + m.uran;
+        const uS = tot > 0.01 ? m.uran / tot : 0, pS = tot > 0.01 ? m.poor / tot : 0;
+        for (let j = 0; j < c.shown; j++) {
+            const h = chunkDraw(i, j);
+            c.chunks[j].material = h < uS ? wagonUranium : h < uS + pS ? wagonPoor : wagonIron;
+        }
     }
 
     leverPivot.rotation.z = leverA;

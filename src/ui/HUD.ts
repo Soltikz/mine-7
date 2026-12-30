@@ -96,7 +96,6 @@ bus.on("DELIVERED", p => {
     const r = el.roubles.getBoundingClientRect();
     floatScreen(r.right + 10, r.top + 6, `+${d.gain} ₽`, "money");
 });
-bus.on("UPGRADED", () => toast("Réquisition accordée."));
 bus.on("BLAST", () => {
     const f = $("flash");
     f.classList.remove("on");

@@ -6,6 +6,7 @@ import { cartX, seatPose, seatX } from "./CartController.ts";
 import { nodeDepleted, nodes } from "./Nodes.ts";
 import { pilePos } from "./Debris.ts";
 import { zcartPos, zcarts } from "./ZoneCarts.ts";
+import { HOPPER_RECT } from "./OreLines.ts";
 import { floorHeight } from "./Cave.ts";
 import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
@@ -377,6 +378,7 @@ const BLOCKS = [
     { x0: EXTR_X - 1.7, x1: EXTR_X + 1.8, z0: RAIL_Z - 1.5, z1: RAIL_Z + 1.5 },  // extracteur
     // wagonnets de galerie (on ne passe pas à travers)
     ...zcarts.map(c => ({ x0: c.pos.x - 0.85, x1: c.pos.x + 0.85, z0: c.pos.z - 0.85, z1: c.pos.z + 0.85 })),
+    HOPPER_RECT,                                     // trémie du quai (scene/OreLines.ts)
 ];
 interface Spot { x: number; z: number; look: [number, number]; anim: Anim }
 function spotFor(kind: ActKind, id: number): Spot {
@@ -494,7 +496,11 @@ export function alight(): void {
 /* Garde-à-vous : pendant la visite de l'inspecteur, le mineur s'arrête net et se tourne vers lui (Inspection.ts). */
 let attention: [number, number] | null = null;
 /** Met le mineur au garde-à-vous, tourné vers le point « look » ; null : il peut de nouveau bouger. */
-export function setAttention(look: [number, number] | null): void { attention = look; }
+/** Garde-à-vous : le contremaître range sa pioche, se tient droit et suit du regard le point « look » (null : fini). */
+export function setAttention(look: [number, number] | null): void {
+    if (!!look !== !!attention) pick.setEnabled(!look);   // la pioche disparaît pendant le garde-à-vous
+    attention = look;
+}
 export const atAttention = (): boolean => attention !== null;
 
 export function updateCharacter(dt: number): void {
@@ -517,7 +523,7 @@ export function updateCharacter(dt: number): void {
         while (dy < -Math.PI) dy += Math.PI * 2;
         yaw += dy * Math.min(1, dt * 6);
         root.rotation.y = yaw;
-        play("Idle");
+        play("Idle_Neutral");          // debout, bras le long du corps : la pose du garde-à-vous
         return;
     }
     // clavier : ZQSD / WASD / flèches

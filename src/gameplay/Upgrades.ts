@@ -42,7 +42,7 @@ export const UPGRADES: UpgradeDef[] = [
     ...([[1, "galerie sud-est", "fer", 180], [2, "galerie sud-ouest", "fer", 220], [3, "fond ouest", "uranium", 480], [4, "abîme du fond", "uranium", 650]] as const).map(([z, where, ore, base]): UpgradeDef => ({
         id: `xz${z}` as UpgradeId, chap: 3, zone: z, base, growth: 1.6, max: 8,
         name: `Extracteur : ${where}`,
-        about: `Une petite foreuse montée au-dessus du wagonnet (${where}). Elle extrait du ${ore} et le verse dans le wagonnet, qui l'apporte seul au convoi.`,
+        about: `Une petite foreuse montée au-dessus du wagonnet (${where}). Elle extrait du ${ore} et le verse dans le wagonnet ; la benne suspendue de la galerie l'emporte jusqu'à la trémie du quai.`,
         desc: l => l ? `Extrait ${(0.4 * l).toFixed(1).replace(".", ",")} ${ore}/s dans le wagonnet de la galerie (${(0.4 * (l + 1)).toFixed(1).replace(".", ",")}/s au niveau suivant)` : `Installe une foreuse sur le wagonnet de la galerie : 0,4 ${ore}/s, livré seul au convoi`,
     })),
     { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },

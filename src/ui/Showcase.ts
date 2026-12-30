@@ -1,11 +1,11 @@
 import { Ray, Vector3 } from "@babylonjs/core";
 import { bus } from "../core/EventBus.ts";
-import { state } from "../core/GameState.ts";
+import { state, toast } from "../core/GameState.ts";
 import { camera, scene } from "../scene/MineScene.ts";
 import { charPos } from "../scene/Character.ts";
 import { cartX } from "../scene/CartController.ts";
 import { EXTR_X, RAIL_Z } from "../scene/EnvironmentBuilder.ts";
-import type { UpgradeId } from "../gameplay/Upgrades.ts";
+import { UPGRADES, type UpgradeId } from "../gameplay/Upgrades.ts";
 import { bookOpen, closeBook, openBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
 import { tramView } from "../scene/Tram.ts";
@@ -94,6 +94,8 @@ bus.on("UPGRADED", (id) => {
     if (state.ending) return;
     const s = SHOW[id as UpgradeId];
     if (!s) return;
+    // seulement au premier achat : ensuite, le niveau monte simplement, sans quitter le registre
+    if (state.lv[id as UpgradeId] > 1) { toast(`« ${UPGRADES.find(u => u.id === id)?.name ?? "Amélioration"} » améliorée (niveau ${state.lv[id as UpgradeId]}).`); return; }
     backToBook = bookOpen();
     closeBook();
     // on garde la place de la caméra du jeu, pour l'y remettre à la fin

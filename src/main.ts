@@ -19,6 +19,7 @@ import { hitPile, updateDebris } from "./scene/Debris.ts";
 import { updateNudge } from "./gameplay/Nudge.ts";
 import { updateBrigade } from "./scene/Brigade.ts";
 import { fillZcart, updateZoneCarts, zcartFull, zcartPos, zcarts } from "./scene/ZoneCarts.ts";
+import { updateOreLines } from "./scene/OreLines.ts";
 import "./ui/Flashback.ts";      // flashback quand on trouve un objet caché dans les décombres
 import "./ui/PlanReport.ts";     // rapport de fin de Plan (il s'ouvre tout seul à la fin de chaque Plan)
 import { canBlast, placeCharge, plugSpot, updateZones, ZONES } from "./scene/Zones.ts";
@@ -111,7 +112,7 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
         const n = fillZcart(id);
         if (n > 0) { oreDrop(n); floatAt(zcartPos(id).add(new Vector3(0, 1.5, 0)), "+" + n, "ore"); }
         else if (state.pack < 1) notice("Sac à dos vide", "Piochez d'abord du minerai, puis videz-le ici.", "info", 2.5);
-        else if (zcartFull(id)) notice("Wagonnet plein", "Il se vide dans le convoi dès que celui-ci est à quai et qu'il reste de la place.", "warn", 3.5);
+        else if (zcartFull(id)) notice("Wagonnet plein", "Attendez que la benne suspendue vienne le vider.", "warn", 3.5);
         return false;
     }
     if (act === "node") {
@@ -143,7 +144,7 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
         // dépôt refusé : on explique pourquoi (avant, rien ne se passait et le joueur croyait à un bug)
         else if (n === 0) notice("Sac à dos vide", "Piochez d'abord du minerai dans la roche.", "warn");
         else if (state.cartBusy) notice("Le convoi est en route", "Attendez qu'il revienne à quai.", "warn");
-        else notice("Wagons pleins", "Tirez le levier pour envoyer le convoi au Parti.", "warn");
+        else if (state.lv.signal < 1) notice("Wagons pleins", "Tirez le levier pour envoyer le convoi au Parti.", "warn");
         return false;
     }
     // extracteur en panne : un clic = un coup de clé ; sinon on vide sa trémie dans le sac
@@ -314,6 +315,7 @@ function frame(dt: number): void {
     updateRats(dt, t);
     updateDebris(dt);
     updateZoneCarts(dt);
+    updateOreLines(dt);                          // bennes suspendues et trémie du quai
     updateBrigade(dt);
     updateRadio(dt, t);
     updateZones(dt, t);

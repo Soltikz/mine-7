@@ -31,7 +31,7 @@ export function updateNudge(dt: number): void {
         for (const m of book) { if (lit) highlight.addMesh(m as never, new Color3(1, 0.3, 0.2)); else highlight.removeMesh(m as never); }
     }
     if (can && remindT <= 0) {
-        remindT = 120;
+        remindT = 300;                        // rappel au plus toutes les 5 minutes (le registre brille déjà)
         notice("Le registre vous attend", `Vous avez de quoi réquisitionner « ${can.name} » (${status(can).cost} ₽). Cliquez sur le registre rouge du bureau.`, "info", 5);
         think("upgrade");
     }

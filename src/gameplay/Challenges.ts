@@ -1,5 +1,5 @@
 import { bus } from "../core/EventBus.ts";
-import { state } from "../core/GameState.ts";
+import { state, toast } from "../core/GameState.ts";
 import { CHALLENGE_TEXTS } from "../data/ExtraTexts.ts";
 import { notice } from "../ui/Notice.ts";
 import { inspectionPhase } from "./Inspection.ts";
@@ -36,7 +36,7 @@ function start(): void {
     const text = CHALLENGE_TEXTS[kind].replace("{n}", String(goal)).replace("{s}", dur(s));
     // prime : plus grosse au fil des Plans ; une fois sur quatre, une caisse de dynamite en plus
     cur = { kind, goal, done: kind === "fill" ? state.pack : 0, left: s, dur: s, text, reward: 20 + 10 * state.plan.n, dyn: Math.random() < 0.25 };
-    notice("Défi du contremaître", `${text}. Prime : ${cur.reward} ₽${cur.dyn ? " et une caisse de dynamite" : ""}.`, "info", 5);
+    // (pas de grand message : le défi s'affiche dans son cadre en haut de l'écran)
     box.classList.add("on");
     show();
 }
@@ -54,7 +54,7 @@ function finish(ok: boolean): void {
         state.roubles += cur.reward;
         if (cur.dyn) { state.dynamite++; bus.emit("DYNAMITE_SENT", 1); }
         notice("Défi réussi !", `Prime : +${cur.reward} ₽${cur.dyn ? " et une caisse de dynamite" : ""}.`, "info", 4);
-    } else notice("Défi manqué", "Pas de prime cette fois. Le contremaître en proposera un autre.", "info", 3.5);
+    } else toast("Défi manqué : pas de prime cette fois.");
     cur = null;
     box.classList.remove("on");
     nextT = 180 + Math.random() * 60;

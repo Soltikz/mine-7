@@ -15,14 +15,22 @@ const title = el.querySelector("b") as HTMLElement, sub = el.querySelector("span
 interface Item { t: string; s: string; kind: string; dur: number }
 const queue: Item[] = [];
 let busy = false;
-let lastT = "", lastAt = 0;           // pour ne pas répéter le même message en boucle (ex. sac plein)
+// pour ne pas inonder l'écran : un même message ne revient pas avant 20 s (ex. sac plein),
+// et on n'attend jamais plus de 2 messages (les plus anciens en trop sont oubliés, sauf le courrier)
+const shownAt = new Map<string, number>();
+const SAME_GAP = 20000, MAX_QUEUE = 2;
 
 /** Affiche un grand message. kind : "info" (or), "warn" (rouge), "mail" (papier). dur : secondes à l'écran. */
 export function notice(t: string, s = "", kind = "info", dur = 3.6): void {
     const now = performance.now();
-    if (t === lastT && now - lastAt < 4000) return;
-    lastT = t; lastAt = now;
+    if (now - (shownAt.get(t) ?? -1e9) < SAME_GAP) return;
+    if (queue.some(q => q.t === t)) return;
+    shownAt.set(t, now);
     queue.push({ t, s, kind, dur });
+    while (queue.length > MAX_QUEUE) {
+        const i = queue.findIndex(q => q.kind !== "mail");
+        queue.splice(i >= 0 ? i : 0, 1);
+    }
     if (!busy) showNext();
 }
 
