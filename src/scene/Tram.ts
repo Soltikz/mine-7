@@ -100,7 +100,7 @@ export function updateTram(dt: number): void {
             tilt += ((ready ? 1 : 0) - tilt) * Math.min(1, dt * 4);
             if (ready && tilt > 0.8) {
                 const n = Math.min(load, state.cartCapacity - state.currentOre, dt * 6);
-                load -= n; state.currentOre += n;
+                load -= n; state.currentOre += n; state.convoyMix.iron += n;   // l'extracteur principal extrait du fer
                 wait += dt;
                 if (wait > 0.25) { wait = 0; miningBurst(new Vector3(cartX(), 1.3, 1.2)); }
             }

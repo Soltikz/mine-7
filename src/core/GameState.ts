@@ -34,6 +34,12 @@ export interface NetState {
     nextLetter: number;
 }
 
+/** Les trois sortes de minerai : pauvre (gris), fer (orange), uranium (vert). */
+export type OreKind = "poor" | "iron" | "uran";
+/** Quantité de chaque sorte de minerai dans un contenant. */
+export type Mix = Record<OreKind, number>;
+export const emptyMix = (): Mix => ({ poor: 0, iron: 0, uran: 0 });
+
 export interface State {
     roubles: number; currentOre: number; cartCapacity: number; oreValue: number; clickPower: number;
     autoMineRate: number; cartSpeed: number;
@@ -42,6 +48,8 @@ export interface State {
     /** Temps de jeu écoulé (secondes) : remplace les jours. */
     playTime: number;
     pack: number; packCap: number; extractorOre: number; extractorCap: number;
+    /** Sortes de minerai dans le sac et dans le convoi (le total reste dans pack / currentOre). */
+    packMix: Mix; convoyMix: Mix;
     familyMorale: number; familyHealth: number; stateSuspicion: number;
     totalDelivered: number;
     plan: PlanState; plansOk: number; plansFailed: number;
@@ -78,13 +86,13 @@ export interface State {
 const KEY = "mine7.spec.v3";       // v3 : plus de jours, Plans et réseau (les anciennes sauvegardes repartent de zéro)
 const fresh = (): State => ({
     roubles: 0, currentOre: 0, cartCapacity: 10, oreValue: 2, clickPower: 1, autoMineRate: 0, autoClick: 0, cartSpeed: 1, autoLeverUnlocked: false, walkSpeed: 1, packRate: 0,
-    playTime: 0, pack: 0, packCap: 15, extractorOre: 0, extractorCap: 40,
+    playTime: 0, pack: 0, packCap: 15, extractorOre: 0, extractorCap: 40, packMix: emptyMix(), convoyMix: emptyMix(),
     familyMorale: 70, familyHealth: 70, stateSuspicion: 10,
     totalDelivered: 0,
     plan: { n: 0, goal: 0, done: 0, left: 0, dur: 0 }, plansOk: 0, plansFailed: 0,
     net: { status: "none", done: 0, mission: null, prog: 0, refused: 0, nextLetter: 300 },
     secretNote: false, hideoutOpen: false, hidFugitive: false, hidOre: 0, hidDynamite: 0, skim: 0, warned: [],
-    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0 },
+    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0, xz1: 0, xz2: 0, xz3: 0, xz4: 0 },
     cartBusy: false, riding: false, ending: null, usedLetters: [],
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,
@@ -146,17 +154,55 @@ export function recompute(): void {
     state.cartSpeed = 1 + 0.25 * l.loco;
     // (l'ancien « convoi automatique » est remplacé par le wagonnet de l'extracteur, qui a sa propre voie : scene/Tram.ts)
     state.autoLeverUnlocked = false;
-    state.oreValue = 2 + 0.5 * l.sort;
+    state.oreValue = 2 * (1 + 0.25 * l.sort);      // prix du fer (2 ₽ de base, +25 % par niveau de triage)
 }
 recompute();
 
+/* ---------- les sortes de minerai et leur prix ----------
+   Chaque contenant (sac, wagonnet de galerie, convoi) garde son total dans un simple nombre,
+   et à côté la part de chaque sorte (« mix »). Quand on verse du minerai d'un contenant à l'autre,
+   on prend un peu de chaque sorte, en proportion de ce qu'il contient. */
+
+/** Prix de base de chaque sorte, en roubles (avant le triage et la taxe de guerre). */
+export const ORE_PRICE: Record<OreKind, number> = { poor: 1, iron: 2, uran: 6 };
+/** Nom affiché de chaque sorte. */
+export const ORE_NAME: Record<OreKind, string> = { poor: "pauvre", iron: "fer", uran: "uranium" };
+/** Le triage augmente tous les prix de 25 % par niveau. */
+export const sortBonus = (): number => 1 + 0.25 * state.lv.sort;
+const mixTotal = (m: Mix): number => m.poor + m.iron + m.uran;
+/** Ajoute le minerai « from » au mix « to ». */
+export function addMix(to: Mix, from: Mix): void { to.poor += from.poor; to.iron += from.iron; to.uran += from.uran; }
+/** Retire n minerais d'un contenant qui en contient « total », un peu de chaque sorte ; renvoie ce qui est retiré.
+    (Si le mix est vide, par exemple une ancienne sauvegarde, on considère que c'est du fer.) */
+export function takeMix(m: Mix, total: number, n: number): Mix {
+    const out = emptyMix();
+    if (n <= 0) return out;
+    const t = mixTotal(m);
+    if (t <= 0.001) { out.iron = n; return out; }
+    const k = Math.min(1, n / Math.max(total, t, n));
+    for (const key of ["poor", "iron", "uran"] as const) { out[key] = m[key] * k; m[key] -= out[key]; }
+    // la part retirée doit faire exactement n (le reste éventuel compte comme du fer)
+    out.iron += Math.max(0, n - mixTotal(out));
+    return out;
+}
+/** Répartit n minerais entiers selon les proportions du mix (pour la paie et le message de livraison). */
+function shareOf(m: Mix, n: number): Mix {
+    const t = mixTotal(m), out = emptyMix();
+    if (t <= 0.001) { out.iron = n; return out; }
+    out.uran = Math.round(n * m.uran / t);
+    out.poor = Math.min(n - out.uran, Math.round(n * m.poor / t));
+    out.iron = n - out.uran - out.poor;
+    return out;
+}
+
 export function toast(msg: string): void { bus.emit("TOAST", msg); }
 
-/** Ajoute du minerai au sac à dos. Renvoie la quantité réellement ajoutée. */
-export function addToPack(n: number): number {
+/** Ajoute du minerai (de la sorte « kind ») au sac à dos. Renvoie la quantité réellement ajoutée. */
+export function addToPack(n: number, kind: OreKind = "iron"): number {
     if (state.ending) return 0;
     const add = Math.max(0, Math.min(n, state.packCap - state.pack));
     state.pack += add;
+    state.packMix[kind] += add;
     return add;
 }
 /** Verse le sac dans le wagon à quai. Renvoie la quantité versée (0 si rien, -1 si impossible). */
@@ -167,6 +213,7 @@ export function depositPack(): number {
     const room = state.cartCapacity - state.currentOre;
     if (room < 1) { return -1; }
     const n = Math.min(Math.floor(state.pack), Math.floor(room));
+    addMix(state.convoyMix, takeMix(state.packMix, state.pack, n));
     state.pack -= n;
     state.currentOre += n;
     return n;
@@ -178,12 +225,13 @@ export function takeFromExtractor(): number {
     if (n < 1) { return 0; }
     state.extractorOre -= n;
     state.pack += n;
+    state.packMix.iron += n;                  // l'extracteur de la galerie principale extrait du fer
     return n;
 }
 /** Le wagon est arrivé à l'extracteur : il se charge. */
 bus.on("EXTRACTOR_LOAD", () => {
     const n = Math.min(Math.floor(state.extractorOre), Math.floor(state.cartCapacity - state.currentOre));
-    if (n > 0) { state.extractorOre -= n; state.currentOre += n; }
+    if (n > 0) { state.extractorOre -= n; state.currentOre += n; state.convoyMix.iron += n; }
 });
 
 export function dispatch(): boolean {
@@ -201,12 +249,16 @@ bus.on("CART_PROCESS", () => {
     const sent = Math.floor(state.currentOre);
     // wagon trafiqué par l'opposition trahie : une partie du minerai disparaît avant d'arriver au Parti
     const ore = Math.floor(sent * (1 - state.skim));
-    const gain = Math.round(ore * state.oreValue * (1 - WAR_TAX));
+    // chaque sorte de minerai a son prix : on compte combien il y en a de chaque dans ce qui arrive
+    const mix = shareOf(state.convoyMix, ore);
+    const value = (Object.keys(mix) as OreKind[]).reduce((s, k) => s + mix[k] * ORE_PRICE[k], 0) * sortBonus();
+    const gain = Math.round(value * (1 - WAR_TAX));
+    state.convoyMix = emptyMix();
     state.roubles += gain;
     state.totalDelivered += ore;
     state.currentOre = 0;
     shipDynamite();
-    bus.emit("DELIVERED", { ore, gain, lost: sent - ore });
+    bus.emit("DELIVERED", { ore, gain, lost: sent - ore, mix });
 });
 /** Le Parti envoie de la dynamite à mesure que la production avance (minerai livré cumulé). */
 export const DYNAMITE_AT = [25, 90, 200, 380];
@@ -274,7 +326,10 @@ export function tick(dt: number): void {
     // l'extracteur automatique remplit sa trémie
     if (state.lv.drill > 0 && state.machineBroken === 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
     // brigade de choc : des ouvriers remplissent le sac du contremaître
-    if (state.packRate > 0) state.pack = Math.min(state.packCap, state.pack + state.packRate * dt);
+    if (state.packRate > 0) {
+        const add = Math.min(state.packCap - state.pack, state.packRate * dt);
+        if (add > 0) { state.pack += add; state.packMix.iron += add; }
+    }
     // aiguilleur (achat « signal ») : convoi plein et à quai, il part tout seul après une seconde et demie
     if (state.lv.signal > 0 && !state.cartBusy && !state.riding && state.wagonDerailed === 0 && state.currentOre >= state.cartCapacity - 0.01) {
         autoT += dt;

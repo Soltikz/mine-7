@@ -1,10 +1,15 @@
 import { camera, canvas } from "./MineScene.ts";
-import { charPos } from "./Character.ts";
+import { charInput, charPos, charYaw } from "./Character.ts";
+import { state } from "../core/GameState.ts";
 import { openInside } from "./Zones.ts";
 import { bus } from "../core/EventBus.ts";
 
 /* Caméra à la 3e personne : elle suit le mineur et reste dans la galerie. */
-/* La caméra se tourne en glissant la souris (clic maintenu) et se rapproche à la molette. */
+/* De base, elle se replace toute seule derrière le dos du mineur quand il marche.
+   On peut quand même la tourner en glissant la souris (clic maintenu) et la rapprocher à la molette :
+   après un mouvement de souris, elle laisse le joueur regarder où il veut pendant 2,5 s avant de revenir. */
+let manualT = 0;                       // temps restant pendant lequel la caméra garde l'angle choisi à la souris
+canvas.addEventListener("pointermove", (e) => { if (e.buttons && (Math.abs(e.movementX) + Math.abs(e.movementY)) > 1) manualT = 2.5; });
 let desired = 6.2;
 canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
@@ -42,7 +47,26 @@ export function freeRadius(tx: number, ty: number, tz: number, alpha: number, be
     return max;
 }
 
+/** Ramène doucement la caméra derrière le dos du mineur (sauf juste après un mouvement de souris). */
+function followBehind(dt: number): void {
+    manualT = Math.max(0, manualT - dt);
+    if (manualT > 0 || state.riding) return;
+    const { ix, iz } = charInput();
+    // on ne recentre pas quand le joueur recule (la caméra ferait demi-tour devant lui)
+    if ((ix === 0 && iz === 0) || iz < 0) return;
+    // la caméra (ArcRotate) est placée à l'angle alpha autour de la cible ; derrière le mineur,
+    // c'est l'opposé de la direction où il regarde (sin yaw, cos yaw)
+    const yaw = charYaw();
+    const want = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
+    let d = want - camera.alpha;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    // en marche avant on suit vite ; en tournant (gauche/droite seules) on suit plus lentement, pour garder le contrôle
+    camera.alpha += d * Math.min(1, dt * (iz > 0 ? 2.4 : 1.2));
+}
+
 export function updateCamera(dt: number): void {
+    followBehind(dt);
     const p = charPos();
     const k = Math.min(1, dt * 8);
     camera.target.x += (p.x - camera.target.x) * k;

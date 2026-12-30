@@ -1,9 +1,9 @@
-import { Mesh, TransformNode, Vector3 } from "@babylonjs/core";
+import { Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
 import { scene } from "./MineScene.ts";
 import { box, cyl, darkIronMat, ironMat, oreMat, mat } from "./EnvironmentBuilder.ts";
 import { floorHeight, rockLump } from "./Cave.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
-import { state } from "../core/GameState.ts";
+import { addMix, emptyMix, state, takeMix, type Mix } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
 import { cartState } from "./CartController.ts";
 
@@ -15,8 +15,12 @@ import { cartState } from "./CartController.ts";
 export const ZCART_CAP = 25;                // contenance d'un wagonnet de galerie
 const RATE = 4;                             // minerais versés dans le convoi par seconde
 const uraniumMat = mat("zcartUranium", "#7dff6a", {});
+const rigRed = mat("zrigRed", "#a8231a", { spec: 0.1 });
+const rigBrass = mat("zrigBrass", "#b08a36", { spec: 0.6 });
+/** Niveau de l'extracteur de la galerie « zone » (0 = pas acheté). */
+const rigLevel = (zone: number): number => state.lv[`xz${zone}` as "xz1"] ?? 0;
 
-interface ZCart { zone: number; root: TransformNode; lumps: Mesh[]; ore: number; pos: Vector3; shake: number }
+interface ZCart { zone: number; root: TransformNode; lumps: Mesh[]; ore: number; mix: Mix; pos: Vector3; shake: number; dropT?: number; rig: TransformNode; wheel: Mesh; drop: Mesh; led: Mesh }
 export const zcarts: ZCart[] = [];
 
 /** Construit le wagonnet de la galerie « zone » : caisse en fer sur 4 roues, tas de minerai dedans. */
@@ -47,7 +51,25 @@ function build(zone: number): void {
     }
     // tout le wagonnet est cliquable, sauf le minerai qu'il contient
     for (const m of root.getChildMeshes()) if (!lumps.includes(m as Mesh)) m.metadata = { act: "zcart", id: zone };
-    zcarts.push({ zone, root, lumps, ore: 0, pos: new Vector3(x, root.position.y, z), shake: 0 });
+    // l'extracteur de galerie (achat « xz1 » à « xz4 ») : un portique au-dessus du wagonnet, un moteur, un volant qui tourne
+    // et une goulotte d'où tombe le minerai ; caché tant qu'il n'est pas acheté
+    const rig = new TransformNode("zrig" + zone, scene);
+    rig.parent = root;
+    for (const [px, pz] of [[-0.72, -0.52], [0.72, -0.52], [-0.72, 0.52], [0.72, 0.52]]) box("zrigPost", 0.08, 1.9, 0.08, darkIronMat, px, 0.95, pz, rig);
+    box("zrigBeam", 1.6, 0.1, 1.15, darkIronMat, 0, 1.9, 0, rig);
+    box("zrigMotor", 0.75, 0.5, 0.6, ironMat, 0, 2.2, 0, rig);
+    box("zrigBand", 0.78, 0.08, 0.63, rigRed, 0, 2.35, 0, rig);
+    box("zrigChute", 0.24, 0.55, 0.24, ironMat, 0.25, 1.6, 0, rig);
+    const wheel = cyl("zrigWheel", 0.55, 0.06, rigBrass, -0.45, 2.2, 0.36, rig, 12);
+    wheel.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 2; i++) { const s = box("zrigSpoke", 0.5, 0.04, 0.04, darkIronMat, 0, 0, 0.04, wheel); s.rotation.y = i * Math.PI / 2; s.rotation.x = Math.PI / 2; }
+    const led = MeshBuilder.CreateSphere("zrigLed", { diameter: 0.1 }, scene);
+    led.parent = rig; led.position.set(0.3, 2.3, -0.31); led.material = mat("zrigLed" + zone, "#33ff66", { emissive: new Color3(0.1, 1, 0.3) });   // un voyant par machine
+    const drop = rockLump(0.09, 1, 1400 + zone, 0.8);
+    drop.material = zone >= 3 ? uraniumMat : oreMat; drop.parent = rig; drop.position.set(0.25, 1.3, 0);
+    for (const m of rig.getChildMeshes()) { m.isPickable = true; m.metadata = { act: "zcart", id: zone }; }
+    rig.setEnabled(false);
+    zcarts.push({ zone, root, lumps, ore: 0, mix: emptyMix(), pos: new Vector3(x, root.position.y, z), shake: 0, rig, wheel, drop, led });
 }
 for (const Z of ZONES) if (Z.plug) build(Z.id);
 
@@ -62,6 +84,7 @@ export function fillZcart(zone: number): number {
     if (!c) return 0;
     const n = Math.min(Math.floor(state.pack), ZCART_CAP - Math.floor(c.ore));
     if (n <= 0) return 0;
+    addMix(c.mix, takeMix(state.packMix, state.pack, n));
     state.pack -= n; c.ore += n; c.shake = 1;
     return n;
 }
@@ -77,14 +100,29 @@ export function updateZoneCarts(dt: number): void {
         // transfert vers le convoi, s'il est à quai et pas plein
         if (docked && c.ore > 0 && state.currentOre < state.cartCapacity) {
             const n = Math.min(c.ore, RATE * dt, state.cartCapacity - state.currentOre);
+            addMix(state.convoyMix, takeMix(c.mix, c.ore, n));
             c.ore -= n; state.currentOre += n;
+        }
+        // l'extracteur de galerie remplit le wagonnet : 0,4 minerai/s par niveau (uranium au fond, fer ailleurs)
+        const lv = rigLevel(c.zone);
+        c.rig.setEnabled(lv > 0);
+        if (lv > 0) {
+            const add = Math.min(ZCART_CAP - c.ore, 0.4 * lv * dt);
+            const working = add > 0 && !state.ending;
+            if (working) { c.ore += add; c.mix[c.zone >= 3 ? "uran" : "iron"] += add; }
+            // le volant tourne, un caillou tombe de la goulotte ; voyant vert en marche, orange quand le wagonnet est plein
+            c.wheel.rotation.z += dt * (working ? 9 : 0);
+            c.dropT = ((c.dropT ?? 0) + dt * (working ? 1.6 : 0)) % 1;
+            c.drop.setEnabled(working);
+            c.drop.position.y = 1.3 - c.dropT * 0.45;
+            (c.led.material as StandardMaterial).emissiveColor.set(working ? 0.1 : 1, working ? 1 : 0.6, working ? 0.3 : 0.1);
         }
         // tas de minerai visible selon le remplissage
         c.lumps.forEach((l, i) => l.setEnabled(c.ore > (i / c.lumps.length) * ZCART_CAP));
         if (c.shake > 0) { c.shake = Math.max(0, c.shake - dt * 4); c.root.rotation.z = Math.sin(c.shake * 30) * 0.04 * c.shake; }
     }
 }
-bus.on("RESET", () => { for (const c of zcarts) c.ore = 0; });
+bus.on("RESET", () => { for (const c of zcarts) { c.ore = 0; c.mix = emptyMix(); } });
 // galerie tout juste ouverte : on signale son wagonnet (une fois la poussière retombée)
 bus.on("ZONE_OPENED", () => setTimeout(() => bus.emit("NOTICE", { t: "Wagonnet de galerie",
     s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E), il apporte seul le minerai au convoi.", kind: "info" }), 6000));

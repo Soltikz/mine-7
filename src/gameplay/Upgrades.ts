@@ -1,4 +1,4 @@
-export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal";
+export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal" | "xz1" | "xz2" | "xz3" | "xz4";
 
 export interface UpgradeDef {
     id: UpgradeId;
@@ -15,6 +15,9 @@ export interface UpgradeDef {
     zone?: number;
 }
 
+/** Prix d'un minerai (prix de base « b ») avec « l » niveaux de triage, écrit à la française : « 2,5 ₽ ». */
+const p = (b: number, l: number): string => `${(Math.round(b * (1 + 0.25 * l) * 10) / 10).toString().replace(".", ",")} ₽`;
+
 export const UPGRADES: UpgradeDef[] = [
     { id: "pick", about: "Une pioche forgée à l'usine de Magnitogorsk, plus dure que la roche de l'Oural.", chap: 1, name: "Pioche en acier trempé", base: 15, growth: 1.55, max: 20, desc: l => `+1 minerai par coup (actuel : ${2 + l})` },
     // « autoclicker » : arrêté près d'un gisement, le mineur frappe tout seul ; chaque niveau raccourcit l'attente
@@ -30,10 +33,18 @@ export const UPGRADES: UpgradeDef[] = [
     { id: "relay", about: "Une benne suspendue à un rail sous les poutres. Elle apporte seule le minerai de l'extracteur jusqu'au convoi.", chap: 3, name: "Wagonnet de l'extracteur", base: 120, growth: 1.8, max: 5, desc: l => l ? `Benne suspendue sur son propre rail : ${6 + 4 * l} minerais par voyage, vidés dans votre convoi à quai` : "Une benne suspendue au plafond apporte seule le minerai de l'extracteur jusqu'au convoi à quai" },
     // départ automatique : le convoi plein part tout seul (le levier se tire sans le contremaître)
     { id: "signal", about: "Un aiguilleur posté près de la porte surveille les bennes. Dès que le convoi est plein, il tire le levier à votre place.", chap: 2, name: "Aiguilleur : départ automatique", base: 160, growth: 1, max: 1, desc: l => l ? "Acquis : dès que les wagons sont pleins, le convoi part tout seul" : "Achat unique : quand les wagons sont pleins, le convoi part tout seul vers la surface, sans tirer le levier" },
-    { id: "sort", about: "Une équipe trie le minerai avant la livraison. Le minerai pur est payé plus cher par le Parti.", chap: 2, name: "Triage de minerai pur", base: 50, growth: 1.8, max: 12, desc: l => `Le minerai trié est payé plus cher : chaque minerai livré rapporte 0,5 ₽ de plus. Aujourd'hui : ${(2 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ par minerai, ${(2.5 + 0.5 * l).toFixed(1).replace(".", ",")} ₽ au niveau suivant.` },
+    { id: "sort", about: "Une équipe trie le minerai avant la livraison. Le minerai pur est payé plus cher par le Parti.", chap: 2, name: "Triage de minerai pur", base: 50, growth: 1.8, max: 12, desc: l => `Le minerai trié est payé plus cher : +25 % sur tous les prix à chaque niveau. Aujourd'hui : pauvre ${p(1, l)}, fer ${p(2, l)}, uranium ${p(6, l)} par minerai. Au niveau suivant : fer ${p(2, l + 1)}, uranium ${p(6, l + 1)}.` },
     // achats débloqués en agrandissant la mine
     { id: "boots", about: "Des semelles cloutées qui accrochent sur la roche mouillée. On marche plus vite sans glisser.", chap: 1, zone: 1, name: "Bottes de mineur cloutées", base: 80, growth: 1.6, max: 5, desc: l => `+12 % de vitesse de marche (actuel : ×${(1 + 0.12 * l).toFixed(2)})` },
     { id: "rich", about: "Des géologues de Sverdlovsk viennent sonder la roche. Ils indiquent où se trouvent les filons les plus riches.", chap: 4, zone: 2, name: "Prospection géologique", base: 150, growth: 1.7, max: 8, desc: l => `Gisements plus riches (+3 minerais) et qui repoussent plus vite (${Math.round(14 / (1 + 0.35 * l))} s)` },
+    // un extracteur par galerie rouverte : il remplit seul le wagonnet de sa galerie (scene/ZoneCarts.ts) ;
+    // ceux du fond extraient de l'uranium, payé 3 fois plus cher, mais ils coûtent plus cher aussi
+    ...([[1, "galerie sud-est", "fer", 180], [2, "galerie sud-ouest", "fer", 220], [3, "fond ouest", "uranium", 480], [4, "abîme du fond", "uranium", 650]] as const).map(([z, where, ore, base]): UpgradeDef => ({
+        id: `xz${z}` as UpgradeId, chap: 3, zone: z, base, growth: 1.6, max: 8,
+        name: `Extracteur : ${where}`,
+        about: `Une petite foreuse montée au-dessus du wagonnet (${where}). Elle extrait du ${ore} et le verse dans le wagonnet, qui l'apporte seul au convoi.`,
+        desc: l => l ? `Extrait ${(0.4 * l).toFixed(1).replace(".", ",")} ${ore}/s dans le wagonnet de la galerie (${(0.4 * (l + 1)).toFixed(1).replace(".", ",")}/s au niveau suivant)` : `Installe une foreuse sur le wagonnet de la galerie : 0,4 ${ore}/s, livré seul au convoi`,
+    })),
     { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
     { id: "brigade", about: "Une équipe de travailleurs de choc, qui veulent battre les records. Ils remplissent votre sac pendant que vous travaillez.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
 ];

@@ -9,6 +9,7 @@ import type { UpgradeId } from "../gameplay/Upgrades.ts";
 import { bookOpen, closeBook, openBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
 import { tramView } from "../scene/Tram.ts";
+import { zcartPos } from "../scene/ZoneCarts.ts";
 import { notice } from "./Notice.ts";
 
 /* Présentation d'un achat : juste après une réquisition au registre, la caméra va montrer pendant
@@ -17,7 +18,7 @@ import { notice } from "./Notice.ts";
    tout seul à la même page : on peut enchaîner les achats sans perdre de temps.
    Pendant la présentation, la partie est en pause (main.ts n'appelle que updateShowcase et le décor). */
 
-type Where = "miner" | "cart" | "extractor" | "tram";
+type Where = "miner" | "cart" | "extractor" | "tram" | 1 | 2 | 3 | 4;   // (un nombre : le wagonnet de cette galerie)
 /** Pour chaque achat : ce que la caméra montre, et l'explication. */
 const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     pick: { where: "miner", title: "Pioche en acier trempé", text: "Chaque coup de pioche rapporte un minerai de plus." },
@@ -28,6 +29,10 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     planks: { where: "cart", title: "Rehausses en planches", text: "Chaque wagon contient 4 minerais de plus." },
     loco: { where: "cart", title: "Locotracteur électrique", text: "Le convoi roule plus vite : les livraisons reviennent plus tôt." },
     signal: { where: "cart", title: "Aiguilleur", text: "Dès que les wagons sont pleins, le convoi part tout seul : plus besoin de revenir tirer le levier." },
+    xz1: { where: 1, title: "Extracteur de galerie", text: "Il extrait du fer et remplit seul le wagonnet de la galerie sud-est, qui l'apporte au convoi à quai." },
+    xz2: { where: 2, title: "Extracteur de galerie", text: "Il extrait du fer et remplit seul le wagonnet de la galerie sud-ouest, qui l'apporte au convoi à quai." },
+    xz3: { where: 3, title: "Extracteur d'uranium", text: "Au fond ouest, il extrait de l'uranium (6 ₽ pièce) et remplit seul le wagonnet, qui l'apporte au convoi." },
+    xz4: { where: 4, title: "Extracteur d'uranium", text: "Dans l'abîme du fond, il extrait de l'uranium (6 ₽ pièce) et remplit seul le wagonnet, qui l'apporte au convoi." },
     relay: { where: "tram", title: "Wagonnet de l'extracteur", text: "Sur son rail au plafond, la benne apporte seule le minerai de l'extracteur et le vide dans votre convoi à quai. Le levier reste à vous." },
     sort: { where: "cart", title: "Triage du minerai", text: "Le minerai trié est payé plus cher à chaque livraison." },
     boots: { where: "miner", title: "Bottes cloutées", text: "Le mineur marche plus vite." },
@@ -77,6 +82,7 @@ export const showcaseActive = (): boolean => t >= 0;
 
 /** Point regardé pour chaque cas (le mineur, le convoi à quai, l'extracteur au fond). */
 function where(w: Where): Vector3 {
+    if (typeof w === "number") { const p = zcartPos(w); return new Vector3(p.x, p.y + 1.0, p.z); }
     if (w === "extractor") return new Vector3(EXTR_X, 1.3, RAIL_Z);
     if (w === "tram") return tramView();
     if (w === "cart") return new Vector3(cartX() - 1.5, 0.9, RAIL_Z);

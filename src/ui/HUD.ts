@@ -1,4 +1,4 @@
-import { state, WAR_TAX } from "../core/GameState.ts";
+import { ORE_NAME, state, WAR_TAX, type Mix, type OreKind } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
 import { cartState } from "../scene/CartController.ts";
 import { floatScreen } from "./FloatText.ts";
@@ -55,6 +55,12 @@ export function updateHUD(): void {
     el.packBar.style.width = Math.min(100, (state.pack / state.packCap) * 100) + "%";
     el.ore.textContent = `${Math.floor(state.currentOre)} / ${state.cartCapacity}`;
     el.oreBar.style.width = Math.min(100, (state.currentOre / state.cartCapacity) * 100) + "%";
+    // la barre du convoi montre la part de chaque minerai : vert (uranium), orange (fer), gris (pauvre)
+    const m = state.convoyMix, t = m.poor + m.iron + m.uran;
+    if (t > 0.01) {
+        const a = (m.uran / t) * 100, b = a + (m.iron / t) * 100;
+        el.oreBar.style.background = `linear-gradient(90deg, #7dff6a 0 ${a}%, #ff9a3c ${a}% ${b}%, #8a8580 ${b}% 100%)`;
+    } else el.oreBar.style.background = "";
     const cs = cartState();
     el.cartLbl.textContent = cs === "IDLE_LOADING" ? "Convoi · à quai" : cs === "DRIVING" ? "Convoi · vous conduisez" : cs === "FETCHING" || cs === "LOADING_EXTRACTOR" || cs === "SHUTTLE_BACK" ? "Convoi · trajet vers l'extracteur" : "Convoi · en transit";
     // une case pulse quand sa valeur augmente
@@ -82,8 +88,10 @@ function toast(msg: string): void {
 }
 bus.on("TOAST", m => toast(m as string));
 bus.on("DELIVERED", p => {
-    const d = p as { ore: number; gain: number };
-    toast(`Livraison : ${d.ore} unités → +${d.gain} ₽ (taxe de guerre ${Math.round(WAR_TAX * 100)} %)`);
+    const d = p as { ore: number; gain: number; mix: Mix };
+    // détail par sorte de minerai : « 12 fer + 8 uranium »
+    const parts = (["uran", "iron", "poor"] as OreKind[]).filter(k => d.mix[k] > 0).map(k => `${d.mix[k]} ${ORE_NAME[k]}`);
+    toast(`Livraison : ${parts.join(" + ") || "0 unité"} → +${d.gain} ₽ (taxe de guerre ${Math.round(WAR_TAX * 100)} %)`);
     // « +X ₽ » qui s'envole de la case de l'argent
     const r = el.roubles.getBoundingClientRect();
     floatScreen(r.right + 10, r.top + 6, `+${d.gain} ₽`, "money");

@@ -1,5 +1,5 @@
 import { bus } from "../core/EventBus.ts";
-import { applyEffects, end, state, toast } from "../core/GameState.ts";
+import { applyEffects, end, state, takeMix, toast } from "../core/GameState.ts";
 import { pushLetter, type Letter, type LetterOption } from "./NarrativeEngine.ts";
 import { extendPlan } from "./Plan.ts";
 import { forceInspection } from "./Inspection.ts";
@@ -105,6 +105,7 @@ export function useHideout(): void {
     const m = state.net.mission;
     if (m === "minerai" && state.pack >= 1 && state.hidOre < ORE_GOAL) {
         const n = Math.min(Math.floor(state.pack), ORE_GOAL - state.hidOre);
+        takeMix(state.packMix, state.pack, n);       // ce minerai quitte le sac (il ne sera pas payé)
         state.pack -= n; state.hidOre += n;
         toast(`Minerai mis de côté : ${state.hidOre} / ${ORE_GOAL}.`);
         return;

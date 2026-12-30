@@ -8,7 +8,7 @@ import { forceInspection, updateInspection } from "./gameplay/Inspection.ts";
 import { hideoutId, stoveBurn, stoveId, trapId, updateStoryProps } from "./scene/StoryProps.ts";
 import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
 import { bookMesh, letterMesh, miningBurst, RAIL_Z, EXTR_X } from "./scene/EnvironmentBuilder.ts";
-import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield, regrowLeft } from "./scene/Nodes.ts";
+import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield, regrowLeft, isUranium } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
 import { updateTram } from "./scene/Tram.ts";
 import { updateRats } from "./scene/Rats.ts";
@@ -124,8 +124,8 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
         if (got <= 0) { return false; }
         bus.emit("MINED", got);
         // la première fois qu'on pioche du minerai pauvre, on explique pourquoi il rapporte moins
-        if (n.poor && !state.warned.includes("poorOre")) { state.warned.push("poorOre"); notice("Minerai pauvre", "Ce minerai gris et terne rapporte moitié moins. Cherchez les gisements qui brillent.", "info", 5); }
-        addToPack(got);
+        if (n.poor && !state.warned.includes("poorOre")) { state.warned.push("poorOre"); notice("Minerai pauvre", "Ce minerai gris et terne vient moins vite et le Parti le paie moitié prix (1 ₽ au lieu de 2). Cherchez les gisements qui brillent.", "info", 5); }
+        addToPack(got, n.poor ? "poor" : isUranium(n.zone) ? "uran" : "iron");
         pickHit();
         kick(0.06);                                             // légère secousse de la caméra
         floatAt(new Vector3(n.pos.x, n.pos.y + 1.4, n.pos.z), "+" + got, "ore");

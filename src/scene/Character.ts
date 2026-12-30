@@ -415,7 +415,11 @@ let onAct: (kind: ActKind, point: Vector3 | null, id: number) => boolean = () =>
 let pending: { kind: ActKind; point: Vector3 | null; id: number } | null = null;
 export const setActHandler = (fn: typeof onAct) => { onAct = fn; };
 export const charPos = (): Vector3 => root.position;
+/** Direction dans laquelle le mineur regarde (angle autour de l'axe vertical). */
 export const charYaw = (): number => root.rotation.y;
+let walkIn = { ix: 0, iz: 0 };
+/** Touches de déplacement appuyées à cette image (ix : gauche/droite, iz : avant/arrière), pour la caméra. */
+export const charInput = (): { ix: number; iz: number } => walkIn;
 
 function collide(): void {
     const p = root.position;
@@ -523,6 +527,7 @@ export function updateCharacter(dt: number): void {
     if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
     if (keys.has("KeyW") || keys.has("KeyZ") || keys.has("ArrowUp")) iz += 1;
     if (keys.has("KeyS") || keys.has("ArrowDown")) iz -= 1;
+    walkIn = { ix, iz };
     let vx = 0, vz = 0;
     if (anim) {
         // geste en cours
