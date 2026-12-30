@@ -158,16 +158,69 @@ const STOVE = { x: -1.75, z: -2.95 };
 export const stoveId = addPropSpot(STOVE.x, STOVE.z);
 const fireMat = mat("stoveFire", "#ff8a30", { emissive: new Color3(1, 0.45, 0.12) });
 fireMat.disableLighting = true;
+/* Le poêle : une « bourgeoise » en fonte, comme dans les baraques des mines.
+   Caisse carrée rivetée sur quatre pieds, porte à barreaux derrière laquelle dansent des flammes,
+   tuyau de fumée avec un coude qui rentre dans la roche, bouilloire sur le dessus, bûches et seau de charbon à côté.
+   Quand le joueur a une lettre secrète sur lui, une petite plaque « BRÛLER ICI » s'allume au-dessus de la porte. */
+const flames: Mesh[] = [];
+let burnSign: Mesh;
+const burnMat = mat("stoveSign", "#000000", { spec: 0 });
 {
     const g = new TransformNode("stove", scene);
     g.position.set(STOVE.x, at(STOVE.x, STOVE.z), STOVE.z);
-    const body = cyl("barrel", 0.62, 0.85, darkIronMat, 0, 0.55, 0, g, 12);   // « barrel » : le mineur ne le traverse pas
-    cyl("stoveTop", 0.7, 0.06, darkIronMat, 0, 1.0, 0, g, 12);
-    cyl("stovePipe", 0.14, 2.6, darkIronMat, 0, 2.3, -0.12, g, 8);
-    for (const s of [-1, 1]) cyl("stoveLeg", 0.06, 0.14, darkIronMat, s * 0.2, 0.07, 0.15, g, 6);
-    const door = box("stoveDoor", 0.3, 0.22, 0.05, fireMat, 0, 0.5, 0.3, g);    // la porte rougeoie
-    for (const m of [body, door, ...g.getChildMeshes()]) (m as Mesh).metadata = { act: "prop", id: stoveId };
+    g.rotation.y = 0.15;
+    const iron = mat("stoveIron", "#2b2725", { spec: 0.35 });
+    const soot = mat("stoveSoot", "#151312", { spec: 0.1 });
+    // collision ronde (cylindre invisible nommé « barrel », voir Colliders.ts)
+    const col = cyl("barrel", 0.75, 1.0, iron, 0, 0.5, 0, g, 10); col.visibility = 0;
+    // pieds, caisse, dessus débordant, rivets
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) cyl("stoveLeg", 0.07, 0.18, soot, sx * 0.24, 0.09, sz * 0.2, g, 6);
+    box("stoveBody", 0.62, 0.62, 0.52, iron, 0, 0.49, 0, g);
+    box("stoveTop", 0.7, 0.05, 0.6, soot, 0, 0.82, 0, g);
+    box("stoveBase", 0.68, 0.05, 0.58, soot, 0, 0.19, 0, g);
+    for (const sx of [-1, 1]) for (const sy of [0.28, 0.7]) cyl("stoveRivet", 0.025, 0.015, darkIronMat, sx * 0.27, sy, 0.265, g, 6).rotation.x = Math.PI / 2;
+    // foyer : fond rougeoyant, flammes, porte à barreaux
+    box("stoveFirebox", 0.36, 0.26, 0.02, fireMat, 0, 0.46, 0.255, g);
+    for (let i = 0; i < 4; i++) {
+        const f = MeshBuilder.CreateCylinder("stoveFlame", { diameterTop: 0, diameterBottom: 0.09, height: 0.18, tessellation: 5 }, scene);
+        f.material = fireMat; f.parent = g; f.position.set(-0.12 + i * 0.08, 0.42, 0.268);
+        flames.push(f);
+    }
+    box("stoveDoorFrame", 0.42, 0.04, 0.03, soot, 0, 0.6, 0.275, g);
+    box("stoveDoorFrame", 0.42, 0.04, 0.03, soot, 0, 0.32, 0.275, g);
+    for (let i = 0; i < 5; i++) box("stoveBar", 0.022, 0.28, 0.025, soot, -0.18 + i * 0.09, 0.46, 0.28, g);
+    cyl("stoveHandle", 0.035, 0.08, brassMatLocal(), 0.23, 0.46, 0.3, g, 8).rotation.x = Math.PI / 2;
+    // cendrier en bas
+    box("stoveAsh", 0.3, 0.06, 0.02, soot, 0, 0.25, 0.265, g);
+    // tuyau : monte, puis coude vers la paroi
+    cyl("stovePipe", 0.15, 1.5, soot, 0, 1.6, -0.1, g, 10);
+    const elbow = cyl("stovePipe", 0.15, 0.6, soot, 0, 2.38, -0.36, g, 10);
+    elbow.rotation.x = Math.PI / 2;
+    cyl("stovePipeRing", 0.18, 0.04, darkIronMat, 0, 1.2, -0.1, g, 10);
+    // bouilloire sur le dessus
+    cyl("kettle", 0.2, 0.15, mat("kettle", "#6a7a70", { spec: 0.5 }), 0.14, 0.92, 0.05, g, 12);
+    const spout = cyl("kettleSpout", 0.03, 0.12, darkIronMat, 0.26, 0.95, 0.05, g, 6); spout.rotation.z = -1;
+    // bûches et seau de charbon, posés à côté
+    for (let i = 0; i < 3; i++) {
+        const log = cyl("log", 0.1, 0.45, woodMat, -0.52, 0.06 + (i === 2 ? 0.09 : 0), -0.05 + (i === 2 ? 0 : (i - 0.5) * 0.11), g, 7);
+        log.rotation.x = Math.PI / 2;
+    }
+    cyl("coalBucket", 0.24, 0.24, darkIronMat, 0.5, 0.12, 0.12, g, 10);
+    const coal = rockLump(0.09, 1, 1700, 0.7); coal.material = soot; coal.parent = g; coal.position.set(0.5, 0.25, 0.12);
+    // plaque « BRÛLER ICI » (allumée seulement quand on a une lettre secrète à faire disparaître)
+    const tex = new DynamicTexture("stoveSign", { width: 256, height: 64 }, scene, true);
+    const c = tex.getContext() as CanvasRenderingContext2D;
+    c.fillStyle = "#b3261e"; c.fillRect(0, 0, 256, 64);
+    c.fillStyle = "#f4e6c0"; c.font = "bold 36px Impact, 'Arial Black', sans-serif"; c.textAlign = "center"; c.fillText("🔥 BRÛLER ICI", 128, 46);
+    tex.update();
+    burnMat.emissiveTexture = tex; burnMat.emissiveColor = new Color3(1, 1, 1); burnMat.disableLighting = true;
+    burnSign = MeshBuilder.CreatePlane("stoveSign", { width: 0.8, height: 0.2 }, scene);
+    burnSign.material = burnMat; burnSign.parent = g; burnSign.position.set(0, 1.35, -0.01); burnSign.rotation.y = Math.PI;   // accrochée au tuyau, bien visible
+    glow.addExcludedMesh(burnSign);
+    burnSign.setEnabled(false);
+    for (const m of g.getChildMeshes()) (m as Mesh).metadata = { act: "prop", id: stoveId };
 }
+function brassMatLocal() { return mat("stoveBrass", "#b08a3a", { spec: 0.6 }); }
 /** Flammes quand on brûle une lettre. */
 export function stoveBurn(): void { miningBurst(new Vector3(STOVE.x, at(STOVE.x, STOVE.z) + 0.8, STOVE.z + 0.25)); fireBoost = 1; }
 let fireBoost = 0;
@@ -324,6 +377,10 @@ export function updateStoryProps(dt: number, t: number): void {
     fireBoost = Math.max(0, fireBoost - dt * 0.6);
     const f = 0.75 + 0.15 * Math.sin(t * 11) + 0.1 * Math.sin(t * 23.3) + fireBoost * 0.8;
     fireMat.emissiveColor.set(1 * f, 0.45 * f, 0.12 * f);
+    // les flammes dansent derrière les barreaux ; la plaque « BRÛLER ICI » s'allume si on a une lettre secrète
+    flames.forEach((fl, i) => { fl.scaling.y = 0.7 + 0.35 * Math.sin(t * (9 + i * 2.3) + i) + fireBoost * 0.8; fl.scaling.x = fl.scaling.z = 0.9 + 0.15 * Math.sin(t * 7 + i * 3); });
+    burnSign.setEnabled(state.secretNote && !state.ending);
+    if (state.secretNote) burnMat.emissiveColor.setAll(0.35 + 0.1 * Math.sin(t * 5));
     // le double fond n'apparaît que si l'opposition a trafiqué le wagon ; on suit le wagon pour pouvoir cliquer dessus
     trap.setEnabled(state.skim > 0);
     if (state.skim > 0) {

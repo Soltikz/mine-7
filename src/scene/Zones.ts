@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, ParticleSystem, TransformNode, Vector3, Color4 } from "@babylonjs/core";
-import { highlight, scene } from "./MineScene.ts";
+import { glow, highlight, scene } from "./MineScene.ts";
 import { MINE } from "./Layout.ts";
 import { ceilingHeight, floorHeight, rockLump } from "./Cave.ts";
 import { caveRockDark } from "./Textures.ts";
@@ -112,37 +112,67 @@ segs("z", WX, SZ - 0.7, MINE.z1 + 0.5, [[-1.1, 6.1]]);
 
 /* ---------- éboulis à dynamiter ---------- */
 const markMat = mat("plugBoard", "#2a211a", { spec: 0 });
-/* Panneau de dynamitage peint à la main (texture dessinée au canvas) : bandeau jaune et noir,
-   triangle rouge « danger », et l'inscription « ВЗРЫВ · dynamite ici ». Il s'éclaire quand on a de la dynamite.
-   (Avant : deux planches rouges en croix, peu lisibles.) */
-const signTex = (() => {
-    const t = new DynamicTexture("blastSign", { width: 256, height: 320 }, scene, true);
+/* Panneau de dynamitage : chaque éboulis a le sien, et il dit au joueur, en gros et en français, ce qu'il peut faire :
+   - « prêt »      (vert) : vous avez de la dynamite → « Faites sauter ici », avec le dessin d'une caisse et « Cliquez ici » ;
+   - « sans »   (orange) : pas de dynamite → « Il faut de la dynamite », et comment en obtenir ;
+   - « bloqué »  (gris) : la galerie d'avant n'est pas encore ouverte → « Ouvrez d'abord la galerie voisine ».
+   Le panneau ignore la lumière de la mine (disableLighting) : avant, la lampe le rendait tout blanc et illisible. */
+type SignState = "ready" | "need" | "locked";
+/** Dessine le panneau dans l'état demandé (n = nombre de caisses de dynamite en stock). */
+function drawSign(t: DynamicTexture, st: SignState, n: number): void {
     const c = t.getContext() as CanvasRenderingContext2D;
-    c.fillStyle = "#d8c9a0"; c.fillRect(0, 0, 256, 320);                    // tôle peinte en crème
-    // bandeau de rayures jaunes et noires en haut et en bas
-    for (const y of [0, 286]) {
-        c.fillStyle = "#e0b020"; c.fillRect(0, y, 256, 34);
-        c.fillStyle = "#1a1714";
-        for (let x = -40; x < 256; x += 40) { c.beginPath(); c.moveTo(x, y + 34); c.lineTo(x + 20, y + 34); c.lineTo(x + 44, y); c.lineTo(x + 24, y); c.fill(); }
-    }
-    // triangle rouge avec un point d'exclamation
-    c.fillStyle = "#b3261e"; c.beginPath(); c.moveTo(128, 50); c.lineTo(212, 190); c.lineTo(44, 190); c.closePath(); c.fill();
-    c.fillStyle = "#d8c9a0"; c.beginPath(); c.moveTo(128, 78); c.lineTo(190, 178); c.lineTo(66, 178); c.closePath(); c.fill();
-    c.fillStyle = "#1a1714"; c.fillRect(120, 100, 16, 46); c.fillRect(120, 154, 16, 14);
-    c.textAlign = "center"; c.fillStyle = "#b3261e";
-    c.font = "bold 44px Impact, 'Arial Black', sans-serif"; c.fillText("ВЗРЫВ", 128, 238);
-    c.fillStyle = "#1a1714"; c.font = "bold 22px Arial, sans-serif"; c.fillText("DYNAMITE ICI", 128, 270);
+    const col = st === "ready" ? "#2f8a3a" : st === "need" ? "#d07a18" : "#6a6660";
+    c.fillStyle = "#e6d9b4"; c.fillRect(0, 0, 256, 330);                    // tôle peinte en crème
+    // bandeau de rayures (jaune et noir) en haut, couleur de l'état en bas
+    c.fillStyle = "#e0b020"; c.fillRect(0, 0, 256, 26);
+    c.fillStyle = "#1a1714";
+    for (let x = -40; x < 256; x += 34) { c.beginPath(); c.moveTo(x, 26); c.lineTo(x + 16, 26); c.lineTo(x + 36, 0); c.lineTo(x + 20, 0); c.fill(); }
+    c.fillStyle = col; c.fillRect(0, 270, 256, 60);
+    c.strokeStyle = col; c.lineWidth = 8; c.strokeRect(4, 4, 248, 322);
+    c.textAlign = "center";
+    c.fillStyle = "#b3261e"; c.font = "bold 26px Impact, 'Arial Black', sans-serif"; c.fillText("ÉBOULIS · ВЗРЫВ", 128, 56);
+    // dessin : trois bâtons de dynamite rouges attachés, avec la mèche (barré quand on ne peut pas)
+    c.save(); c.translate(128, 128);
+    c.fillStyle = "#b3261e";
+    for (const x of [-34, 0, 34]) { c.fillRect(x - 15, -40, 30, 80); c.fillStyle = "#8a1a14"; c.fillRect(x - 15, -40, 6, 80); c.fillStyle = "#b3261e"; }
+    c.fillStyle = "#1a1714"; c.fillRect(-52, -8, 104, 12);                  // ruban noir
+    c.strokeStyle = "#1a1714"; c.lineWidth = 4; c.beginPath(); c.moveTo(0, -40); c.quadraticCurveTo(20, -62, 44, -56); c.stroke();
+    c.fillStyle = "#ffb020"; c.beginPath(); c.arc(46, -56, 7, 0, Math.PI * 2); c.fill();   // étincelle
+    if (st !== "ready") { c.strokeStyle = col; c.lineWidth = 12; c.beginPath(); c.moveTo(-60, -60); c.lineTo(60, 60); c.stroke(); }
+    c.restore();
+    // le message, en deux lignes, puis l'action dans le bandeau du bas
+    const L = st === "ready" ? ["FAITES SAUTER", "L'ÉBOULIS ICI"] : st === "need" ? ["IL FAUT DE", "LA DYNAMITE"] : ["PASSAGE", "INACCESSIBLE"];
+    c.fillStyle = "#1a1714"; c.font = "bold 30px Impact, 'Arial Black', sans-serif";
+    c.fillText(L[0], 128, 214); c.fillText(L[1], 128, 248);
+    c.fillStyle = "#ffffff"; c.font = "bold 19px Arial, sans-serif";
+    const B = st === "ready" ? ["▶ CLIQUEZ ICI", `(${n} caisse${n > 1 ? "s" : ""} en stock)`]
+        : st === "need" ? ["Livrez du minerai :", "le Parti en enverra"] : ["Ouvrez d'abord", "la galerie voisine"];
+    c.fillText(B[0], 128, 294); c.font = "bold 16px Arial, sans-serif"; c.fillText(B[1], 128, 316);
     t.update();
-    return t;
-})();
-const crossMat = mat("plugSign", "#ffffff", { spec: 0, emissive: new Color3(0.2, 0.2, 0.2) });
-crossMat.diffuseTexture = signTex;
-crossMat.emissiveTexture = signTex;
+}
+/** Caisse de dynamite qui flotte et tourne au-dessus du panneau quand on peut faire sauter l'éboulis. */
+const stickMat = mat("dynStick", "#c0281c", { emissive: new Color3(0.25, 0.03, 0.02) });
+const tapeMat = mat("dynTape", "#1a1714", {});
+function dynamiteIcon(parent: TransformNode): TransformNode {
+    const n = new TransformNode("dynIcon", scene);
+    n.parent = parent;
+    for (const x of [-0.09, 0, 0.09]) {
+        const c = MeshBuilder.CreateCylinder("dynStick", { diameter: 0.085, height: 0.42, tessellation: 10 }, scene);
+        c.material = stickMat; c.parent = n; c.position.x = x; c.isPickable = false;
+    }
+    const tape = box("dynTape", 0.29, 0.05, 0.1, tapeMat, 0, 0, 0, n); tape.isPickable = false;
+    const fuse = MeshBuilder.CreateCylinder("dynFuse", { diameter: 0.012, height: 0.18, tessellation: 5 }, scene);
+    fuse.material = tapeMat; fuse.parent = n; fuse.position.set(0.03, 0.29, 0); fuse.rotation.z = -0.5; fuse.isPickable = false;
+    n.scaling.setAll(0.65);                              // (petite : elle ne doit pas cacher la vue)
+    n.getChildMeshes().forEach(m => glow.addExcludedMesh(m as Mesh));
+    return n;
+}
 /* Colonne de lumière au-dessus de l'éboulis qu'on peut faire sauter : on la voit de loin dans la mine. */
 const beamMat = mat("blastBeam", "#ff5030", { emissive: new Color3(1, 0.3, 0.15) });
 beamMat.alpha = 0.18; beamMat.disableLighting = true;
 beamMat.backFaceCulling = true;      // vue de l'intérieur (caméra dedans), la colonne devient invisible au lieu de tout teinter
-interface PlugObj { root: TransformNode; marks: Mesh[]; lit: boolean; fuse: number; charge: TransformNode | null; spark: Vector3; beam: Mesh }
+interface PlugObj { root: TransformNode; marks: Mesh[]; lit: boolean; fuse: number; charge: TransformNode | null; spark: Vector3; beam: Mesh;
+    tex: DynamicTexture; shown: string; icon: TransformNode; iconY: number }
 const plugs = new Map<number, PlugObj>();
 
 function buildPlug(z: ZoneDef): void {
@@ -155,19 +185,30 @@ function buildPlug(z: ZoneDef): void {
     // planche de repérage avec le panneau de dynamitage, côté galerie ouverte
     const toward = p.axis === "x" ? [0, Math.sign(p.stand[1] - p.z)] : [Math.sign(p.stand[0] - p.x), 0];
     // 1,8 m devant le centre de l'éboulis : à 1,1 m, la planche était à moitié enfoncée dans le tas de roches
-    const bx = p.x + toward[0] * 1.8, bz = p.z + toward[1] * 1.8;
+    // (et décalée de 1,7 m sur le côté : en face, les blocs de l'éboulis la cachaient à moitié)
+    const side = p.axis === "x" ? [1, 0] : [0, 1];
+    const bx = p.x + toward[0] * 2.8 + side[0] * 1.7, bz = p.z + toward[1] * 2.8 + side[1] * 1.7;   // (les blocs de l éboulis avancent jusqu à 2,6 m)
     const board = new TransformNode("plugMark", scene);
     board.parent = root;
-    board.position.set(bx, fl + 1.5, bz);
+    board.position.set(bx, fl + 1.15, bz);            // assez bas pour passer sous les stalactites
     board.rotation.y = p.axis === "x" ? 0 : Math.PI / 2;
     const bd = box("board", 1.0, 1.3, 0.07, markMat, 0, 0, 0, board); bd.isPickable = false;
     // le panneau peint, sur la face de la planche tournée vers la galerie
-    const sign = MeshBuilder.CreatePlane("blastSign", { width: 0.92, height: 1.18 }, scene);
-    sign.material = crossMat; sign.parent = board; sign.isPickable = false;
+    const sign = MeshBuilder.CreatePlane("blastSign", { width: 0.94, height: 1.21 }, scene);
+    const tex = new DynamicTexture("blastSign" + z.id, { width: 256, height: 330 }, scene, true);
+    const sm = mat("plugSign" + z.id, "#000000", { spec: 0 });
+    sm.emissiveTexture = tex; sm.emissiveColor = new Color3(0.32, 0.32, 0.32); sm.disableLighting = true;   // (exposition forte de la scène : plus haut, tout devient blanc)
+    sign.material = sm;
+    sign.parent = board; sign.isPickable = false;
+    glow.addExcludedMesh(sign);                          // (sans halo : le texte reste lisible)
     const front = toward[0] + toward[1];                 // +1 ou -1 : de quel côté de la planche est la galerie
     sign.position.z = 0.045 * front;
     sign.rotation.y = front > 0 ? Math.PI : 0;           // un plan se voit de face côté -z : on le retourne si besoin
     const marks: Mesh[] = [sign];
+    // caisse de dynamite flottante, un peu au-dessus de la planche
+    const icon = dynamiteIcon(root);
+    icon.position.set(bx, fl + 2.1, bz);
+    icon.setEnabled(false);
     const beam = MeshBuilder.CreateCylinder("blastBeam", { diameterTop: 1.4, diameterBottom: 0.8, height: 6, tessellation: 16 }, scene);
     beam.material = beamMat; beam.parent = root; beam.isPickable = false;
     beam.position.set(p.x + toward[0] * 0.6, fl + 3, p.z + toward[1] * 0.6);   // au ras de l'éboulis, là où la caméra ne va pas
@@ -178,7 +219,8 @@ function buildPlug(z: ZoneDef): void {
     hit.parent = root;
     hit.visibility = 0.001;
     hit.metadata = { act: "plug", id: z.id };
-    plugs.set(z.id, { root, marks, lit: false, fuse: -1, charge: null, spark: new Vector3(p.x + toward[0] * 1.6, fl + 0.7, p.z + toward[1] * 1.6), beam });
+    plugs.set(z.id, { root, marks, lit: false, fuse: -1, charge: null, spark: new Vector3(p.x + toward[0] * 1.6, fl + 0.7, p.z + toward[1] * 1.6), beam,
+        tex, shown: "", icon, iconY: fl + 2.1 });
 }
 for (const z of ZONES) {
     if (z.plug && !zoneOpen(z.id)) buildPlug(z);
@@ -261,23 +303,26 @@ function explode(id: number): void {
     const rich = [1, 1.5, 1.5, 2, 2.5][id];
     bus.emit("NOTICE", { t: `Nouvelle galerie : ${z.name}`, s: id >= 3
         ? `Au fond, de l'uranium ! Les gisements verts rapportent ${String(rich).replace(".", ",")} fois plus par coup de pioche.`
-        : `Plus profond, plus riche : ${String(rich).replace(".", ",")} fois plus de minerai par coup. Nouveaux achats au registre.` });
+        : `Plus profond, plus riche : ${String(rich).replace(".", ",")} fois plus de minerai par coup. Nouveaux achats au registre.`, big: true });
 }
 
 /** Cinématique : allume (ou éteint) les panneaux des éboulis, comme quand le joueur a de la dynamite. */
 export function previewPlugs(on: boolean): void {
-    for (const po of plugs.values()) po.beam.setEnabled(on);
-    crossMat.emissiveColor.setAll(on ? 0.55 : 0.3);
+    for (const po of plugs.values()) { po.beam.setEnabled(on); po.icon.setEnabled(on); }
 }
 export function updateZones(dt: number, t: number): void {
     for (const [id, po] of plugs) {
         const ready = state.dynamite > 0 && canBlast(id) && po.fuse < 0;
         // (pas de halo sur le panneau : il le rendait illisible ; c'est la colonne de lumière qui attire l'œil)
         po.lit = ready;
-        // le panneau s'éclaire et la colonne de lumière apparaît quand on peut faire sauter cet éboulis
-        const k = ready ? 0.5 + 0.1 * Math.sin(t * 5) : 0.3;
-        crossMat.emissiveColor.set(k, k, k);
+        // le panneau dit ce qu'on peut faire (redessiné seulement quand ça change) ;
+        // la colonne de lumière et la caisse flottante apparaissent quand on peut faire sauter cet éboulis
+        const st: SignState = !canBlast(id) ? "locked" : state.dynamite > 0 ? "ready" : "need";
+        const key = st + state.dynamite;
+        if (key !== po.shown) { po.shown = key; drawSign(po.tex, st, state.dynamite); }
         po.beam.setEnabled(ready);
+        po.icon.setEnabled(ready);
+        if (ready) { po.icon.rotation.y = t * 1.5; po.icon.position.y = po.iconY + 0.08 * Math.sin(t * 2.5); }
         if (ready) beamMat.alpha = 0.12 + 0.08 * Math.sin(t * 3);
         if (po.fuse >= 0) {
             po.fuse -= dt;
@@ -294,7 +339,7 @@ const PLACE = ["", "contre le mur sud, près du quai", "contre le mur sud, vers 
 bus.on("DYNAMITE_SENT", () => setTimeout(() => {
     const ready = ZONES.filter(z => canBlast(z.id));
     const closed = ZONES.filter(z => !zoneOpen(z.id));
-    if (ready.length) bus.emit("NOTICE", { t: "Où poser la dynamite ?", s: ready.map(z => `« ${z.name} » : ${PLACE[z.id]}`).join(" ; ") + ". Suivez la colonne de lumière rouge et cliquez sur le panneau.", kind: "info" });
+    if (ready.length) bus.emit("NOTICE", { t: "Où poser la dynamite ?", s: ready.map(z => `« ${z.name} » : ${PLACE[z.id]}`).join(" ; ") + ". Cherchez le panneau vert « Faites sauter l'éboulis ici » (colonne de lumière rouge, caisse qui flotte) et cliquez dessus. Touche M : carte de la mine.", kind: "info", big: true });
     else if (!closed.length) bus.emit("NOTICE", { t: "Toutes les galeries sont ouvertes", s: "Gardez la dynamite : il n'y a plus d'éboulis à faire sauter.", kind: "info" });
 }, 5000));
 

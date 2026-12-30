@@ -333,3 +333,13 @@ body:has(#modal:not([hidden])) #notice { top: auto; bottom: 4%; }
 .fb-when { margin-top: 14px; font: bold 13px "Courier New", monospace; color: #6b3d1a; }
 .fb-mem { font: 16px/1.55 "Courier New", monospace; min-height: 7em; white-space: pre-wrap; }
 .b-memo:disabled { opacity: .45; cursor: default; }
+
+/* carte de la mine (touche M, ui/MapView.ts) */
+#mineMap { position: fixed; inset: 0; z-index: 28; display: flex; justify-content: center; align-items: center; background: rgba(8,6,4,.55); pointer-events: none; }
+#mineMap[hidden] { display: none; }
+#mineMap .m-sheet { width: min(1000px, 94vw); background: linear-gradient(#efe4c8, #e2d3ad); border: 3px solid #2a1d14; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+#mineMap .m-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; background: var(--red); color: #f6e7c4; border-bottom: 4px solid var(--gold); }
+#mineMap .m-head b { font: 26px Impact, 'Arial Black', sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+#mineMap .m-head span { font: 14px Georgia, serif; opacity: .85; }
+#mineMap canvas { display: block; width: 100%; height: auto; }
+#mineMap .m-legend { padding: 10px 18px 14px; font: 16px Georgia, serif; color: #2a1d14; }

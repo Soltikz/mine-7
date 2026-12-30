@@ -5,7 +5,6 @@ import { UPGRADES } from "./Upgrades.ts";
 import { status } from "../ui/UpgradeModal.ts";
 import { bookMesh } from "../scene/EnvironmentBuilder.ts";
 import { highlight } from "../scene/MineScene.ts";
-import { notice } from "../ui/Notice.ts";
 import { think } from "../ui/Thoughts.ts";
 
 /* Pousser à s'équiper : piocher toujours avec les mêmes outils devient vite répétitif.
@@ -32,7 +31,7 @@ export function updateNudge(dt: number): void {
     }
     if (can && remindT <= 0) {
         remindT = 300;                        // rappel au plus toutes les 5 minutes (le registre brille déjà)
-        notice("Le registre vous attend", `Vous avez de quoi réquisitionner « ${can.name} » (${status(can).cost} ₽). Cliquez sur le registre rouge du bureau.`, "info", 5);
+        // (plus de grand message « Le registre vous attend » : le registre qui brille et la pensée du mineur suffisent)
         think("upgrade");
     }
 }

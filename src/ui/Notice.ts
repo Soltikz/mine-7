@@ -20,8 +20,11 @@ let busy = false;
 const shownAt = new Map<string, number>();
 const SAME_GAP = 20000, MAX_QUEUE = 2;
 
-/** Affiche un grand message. kind : "info" (or), "warn" (rouge), "mail" (papier). dur : secondes à l'écran. */
-export function notice(t: string, s = "", kind = "info", dur = 3.6): void {
+/** Affiche un grand message. kind : "info" (or), "warn" (rouge), "mail" (papier). dur : secondes à l'écran.
+    Pour ne pas gêner le joueur, un simple « info » devient un petit message dans le coin (toast),
+    sauf si big = true (premier Plan, nouvelle galerie, achat présenté, où poser la dynamite…). */
+export function notice(t: string, s = "", kind = "info", dur = 3.6, big = false): void {
+    if (kind === "info" && !big) { bus.emit("TOAST", s && s.length < 90 ? `${t} : ${s}` : t); return; }
     const now = performance.now();
     if (now - (shownAt.get(t) ?? -1e9) < SAME_GAP) return;
     if (queue.some(q => q.t === t)) return;
@@ -51,6 +54,6 @@ function showNext(): void {
     }, it.dur * 1000);
 }
 
-bus.on("NOTICE", p => { const n = p as { t: string; s?: string; kind?: string }; notice(n.t, n.s, n.kind); });
+bus.on("NOTICE", p => { const n = p as { t: string; s?: string; kind?: string; big?: boolean }; notice(n.t, n.s, n.kind, 3.6, n.big); });
 // nouvelle partie : on vide la file d'attente
 bus.on("RESET", () => { queue.length = 0; });

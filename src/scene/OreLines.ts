@@ -1,11 +1,11 @@
-import { Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
-import { scene } from "./MineScene.ts";
-import { box, cyl, darkIronMat, ironMat, oreMat, redMat, mat, miningBurst, X_LOAD } from "./EnvironmentBuilder.ts";
+import { Color3, DynamicTexture, Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
+import { glow, scene } from "./MineScene.ts";
+import { box, cyl, darkIronMat, ironMat, oreMat, redMat, mat, miningBurst, woodDarkMat, X_LOAD } from "./EnvironmentBuilder.ts";
 import { ceilingHeight, floorHeight, rockLump } from "./Cave.ts";
 import { RAIL_Z } from "./Layout.ts";
 import { zoneOpen } from "./Zones.ts";
 import { takeFromZcart, zcartOre } from "./ZoneCarts.ts";
-import { cartState } from "./CartController.ts";
+import { cartState, wagonIron, wagonPoor, wagonUranium } from "./CartController.ts";
 import { addMix, emptyMix, state, takeMix, type Mix } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
 
@@ -109,40 +109,86 @@ function buildLine(zone: number): void {
 }
 for (const z of [1, 2, 3, 4]) buildLine(z);
 
-/* ---------- la trémie du quai ---------- */
+/* ---------- la trémie du quai ----------
+   Un grand bac ouvert sur quatre pieds de bois croisillonnés : les bennes y vident leur minerai, qu'on voit
+   s'entasser bloc par bloc (couleur selon la sorte : fer orange, uranium vert, pauvre gris).
+   Une plaque « TRÉMIE » le présente ; une goulotte de tôle, soutenue par une jambe de force, le verse dans le premier wagon. */
 const hopper = new TransformNode("quayHopper", scene);
 hopper.position.set(HOP.x, 0, HOP.z);
 const hopMeshes: Mesh[] = [];
+const WALL_H = 0.55;                                   // hauteur des parois du bac
+const BIN_Y = HOP.top - WALL_H;                        // fond du bac
 {
     const fl = floorHeight(HOP.x, HOP.z);
-    // quatre pieds en fer, une caisse évasée en haut, un fond en entonnoir
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        hopMeshes.push(box("hopLeg", 0.12, HOP.top - fl, 0.12, darkIronMat, sx * (HOP.w / 2 - 0.08), fl + (HOP.top - fl) / 2 - 0.2, sz * (HOP.d / 2 - 0.08), hopper));
+    const lx = HOP.w / 2 - 0.1, lz = HOP.d / 2 - 0.1;
+    // pieds en bois et croisillons
+    for (const sx of [-1, 1]) for (const sz of [-1, 1])
+        hopMeshes.push(box("hopLeg", 0.14, BIN_Y - fl, 0.14, woodDarkMat, sx * lx, fl + (BIN_Y - fl) / 2, sz * lz, hopper));
+    for (const sz of [-1, 1]) {
+        const br = box("hopBrace", 2 * lx, 0.07, 0.05, woodDarkMat, 0, fl + (BIN_Y - fl) * 0.5, sz * (lz + 0.08), hopper);
+        br.rotation.z = Math.atan2(BIN_Y - fl - 0.5, 2 * lx) * (sz > 0 ? 1 : -1);
+        hopMeshes.push(br);
     }
-    hopMeshes.push(box("hopBox", HOP.w, 0.45, HOP.d, ironMat, 0, HOP.top - 0.22, 0, hopper));
-    hopMeshes.push(box("hopRim", HOP.w + 0.08, 0.07, HOP.d + 0.08, redMat, 0, HOP.top + 0.02, 0, hopper));
-    const funnel = MeshBuilder.CreateCylinder("hopFunnel", { diameterTop: 1.0, diameterBottom: 0.3, height: 0.45, tessellation: 4 }, scene);
-    funnel.material = ironMat; funnel.parent = hopper; funnel.rotation.y = Math.PI / 4; funnel.position.set(0.55, HOP.top - 0.67, 0.2);
-    hopMeshes.push(funnel);
+    // le bac : un fond et quatre parois en tôle, bordées de rouge
+    hopMeshes.push(box("hopFloor", HOP.w, 0.06, HOP.d, darkIronMat, 0, BIN_Y, 0, hopper));
+    for (const sz of [-1, 1]) {
+        hopMeshes.push(box("hopWall", HOP.w, WALL_H, 0.05, ironMat, 0, BIN_Y + WALL_H / 2, sz * HOP.d / 2, hopper));
+        hopMeshes.push(box("hopRim", HOP.w + 0.06, 0.06, 0.09, redMat, 0, HOP.top, sz * HOP.d / 2, hopper));
+    }
+    for (const sx of [-1, 1]) {
+        hopMeshes.push(box("hopWall", 0.05, WALL_H, HOP.d, ironMat, sx * HOP.w / 2, BIN_Y + WALL_H / 2, 0, hopper));
+        hopMeshes.push(box("hopRim", 0.09, 0.06, HOP.d + 0.06, redMat, sx * HOP.w / 2, HOP.top, 0, hopper));
+    }
+    // plaque « TRÉMIE » sur la face tournée vers la voie
+    const tex = new DynamicTexture("hopSign", { width: 256, height: 64 }, scene, true);
+    const c = tex.getContext() as CanvasRenderingContext2D;
+    c.fillStyle = "#e0b020"; c.fillRect(0, 0, 256, 64);
+    c.fillStyle = "#1a1714"; c.font = "bold 38px Impact, 'Arial Black', sans-serif"; c.textAlign = "center"; c.fillText("TRÉMIE · РУДА", 128, 47);
+    tex.update();
+    const sm = mat("hopSign", "#000000", { spec: 0 });
+    sm.emissiveTexture = tex; sm.emissiveColor = new Color3(0.32, 0.32, 0.32); sm.disableLighting = true;
+    const plate = MeshBuilder.CreatePlane("hopSign", { width: 0.9, height: 0.225 }, scene);
+    plate.material = sm; plate.parent = hopper; plate.position.set(0, BIN_Y + WALL_H / 2, HOP.d / 2 + 0.03); plate.rotation.y = Math.PI;
+    glow.addExcludedMesh(plate);                     // (sans halo : sinon la plaque devient toute blanche)
+    hopMeshes.push(plate);
 }
-// goulotte inclinée : du bas de l'entonnoir jusqu'au-dessus du premier wagon
-const CH_A = new Vector3(HOP.x + 0.55, 1.75, HOP.z + 0.25), CH_B = new Vector3(X_LOAD - 0.25, 1.35, RAIL_Z - 0.45);
+// goulotte : une auge de tôle inclinée, de l'angle du bac jusqu'au-dessus du premier wagon
+const CH_A = new Vector3(HOP.x + 0.75, BIN_Y + 0.1, HOP.z + 0.35), CH_B = new Vector3(X_LOAD - 0.15, 1.45, RAIL_Z - 0.35);
 {
     const l = Vector3.Distance(CH_A, CH_B), mid = Vector3.Center(CH_A, CH_B), dir = CH_B.subtract(CH_A);
     const chute = new TransformNode("hopChute", scene);
     chute.position.copyFrom(mid);
     chute.rotation.y = Math.atan2(dir.x, dir.z);
     chute.rotation.x = -Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
-    box("hopChuteFloor", 0.34, 0.04, l, ironMat, 0, -0.08, 0, chute);
-    for (const sd of [-1, 1]) box("hopChuteSide", 0.04, 0.16, l, ironMat, sd * 0.17, 0, 0, chute);
+    box("hopChuteFloor", 0.4, 0.03, l, darkIronMat, 0, -0.07, 0, chute);
+    for (const sd of [-1, 1]) {
+        box("hopChuteSide", 0.03, 0.18, l, ironMat, sd * 0.2, 0, 0, chute);
+        box("hopChuteTrim", 0.05, 0.035, l, redMat, sd * 0.2, 0.1, 0, chute);
+    }
+    // bec au bout, penché vers le wagon
+    const lip = box("hopChuteLip", 0.4, 0.03, 0.18, darkIronMat, 0, -0.1, l / 2 + 0.06, chute);
+    lip.rotation.x = 0.5;
     chute.getChildMeshes().forEach(m => hopMeshes.push(m as Mesh));
+    // jambe de force sous le milieu de la goulotte
+    const fl = floorHeight(mid.x, mid.z);
+    const leg = box("hopChuteLeg", 0.08, mid.y - 0.1 - fl, 0.08, woodDarkMat, mid.x - HOP.x, fl + (mid.y - 0.1 - fl) / 2, mid.z - HOP.z, hopper);
+    hopMeshes.push(leg);
 }
-// tas de minerai dans la trémie (grandit avec le stock) et cailloux qui glissent dans la goulotte
-const heap = rockLump(0.5, 2, 1590, 0.8);
-heap.material = oreMat; heap.parent = hopper; heap.position.set(0, HOP.top - 0.05, 0);
+// le minerai dans le bac : des blocs posés en couches, qui apparaissent à mesure que la trémie se remplit
+const HEAP: Mesh[] = [];
+for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) {
+    const l = rockLump(0.2 + ((i + j + layer) % 3) * 0.03, 1, 1600 + HEAP.length, 0.8);
+    l.parent = hopper;
+    l.position.set(-0.84 + i * 0.24 + (layer % 2) * 0.1, BIN_Y + 0.12 + layer * 0.15, -0.3 + j * 0.3 + (layer % 2) * 0.05);
+    l.rotation.set(i * 0.7, j * 1.3 + layer, layer * 0.4);
+    l.setEnabled(false);
+    HEAP.push(l);
+}
+/** Valeur fixe de 0 à 1 propre à chaque bloc : elle décide de sa sorte selon les proportions du stock. */
+const draw = (i: number) => { const v = Math.sin(i * 78.233 + 3.1) * 43758.5453; return v - Math.floor(v); };
 const slide: Mesh[] = [];
-for (let i = 0; i < 3; i++) { const l = rockLump(0.1, 1, 1595 + i, 0.8); l.material = oreMat; l.setEnabled(false); slide.push(l); }
-for (const m of [...hopMeshes, heap, ...slide]) m.isPickable = false;
+for (let i = 0; i < 3; i++) { const l = rockLump(0.1, 1, 1595 + i, 0.8); l.material = wagonIron; l.setEnabled(false); slide.push(l); }
+for (const m of [...hopMeshes, ...HEAP, ...slide]) m.isPickable = false;
 hopper.setEnabled(false);
 let hopOre = 0, hopMix = emptyMix(), pourT = 0;
 
@@ -228,9 +274,14 @@ export function updateOreLines(dt: number): void {
         l.setEnabled(pour);
         if (pour) l.position.copyFrom(Vector3.Lerp(CH_A, CH_B, ((performance.now() / 600 + i / 3) % 1)));
     });
-    const k = Math.min(1, hopOre / HOP_CAP);
-    heap.setEnabled(hopOre > 0.5);
-    heap.scaling.set(0.6 + k * 2.6, 0.3 + k * 0.6, 0.4 + k * 1.3);
+    // blocs visibles dans le bac, colorés selon la part de chaque sorte de minerai
+    const shownN = hopOre < 0.5 ? 0 : Math.ceil(Math.min(1, hopOre / HOP_CAP) * HEAP.length);
+    const tot = hopMix.poor + hopMix.iron + hopMix.uran;
+    const uS = tot > 0.01 ? hopMix.uran / tot : 0, pS = tot > 0.01 ? hopMix.poor / tot : 0;
+    HEAP.forEach((l, i) => {
+        l.setEnabled(i < shownN);
+        if (i < shownN) { const h = draw(i); l.material = h < uS ? wagonUranium : h < uS + pS ? wagonPoor : wagonIron; }
+    });
 }
 
 bus.on("RESET", () => {

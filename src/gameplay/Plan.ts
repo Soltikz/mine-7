@@ -48,7 +48,7 @@ function startPlan(n: number, quiet = false): void {
     // pas de lettre (le courrier débordait) : un simple message, et l'affiche du mur se met à jour
     // grand message : ce qu'est un Plan, et où le suivre (case « Plan du Parti » en haut de l'écran)
     if (quiet) { /* rien : voir le rapport */ }
-    else if (n === 0) notice("Premier Plan du Parti", `Le Parti exige ${goal} minerais livrés en ${Math.round(dur / 60)} minutes. Suivez le compteur en haut de l'écran.`, "info", 6);
+    else if (n === 0) notice("Premier Plan du Parti", `Le Parti exige ${goal} minerais livrés en ${Math.round(dur / 60)} minutes. Suivez le compteur en haut de l'écran.`, "info", 6, true);
     else notice(`Plan n°${n + 1} sur ${PLAN_COUNT}`, `Nouveau quota : ${goal} minerais en ${Math.round(dur / 60 * 10) / 10} minutes.`, "info", 5);
     bus.emit("PLAN_CHANGED");
 }

@@ -103,7 +103,7 @@ bus.on("UPGRADED", (id) => {
     target = where(s.where);
     center = bestCenter(target, camera.alpha);
     t = 0; curR = -1;
-    notice(s.title, s.text, "info", DUR - 0.4);
+    notice(s.title, s.text, "info", DUR - 0.4, true);
 });
 
 /** Appelé à chaque image pendant la présentation : la caméra tourne lentement autour de l'objet. */

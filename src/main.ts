@@ -13,6 +13,7 @@ import { updateExtractor } from "./scene/Extractor.ts";
 import { updateTram } from "./scene/Tram.ts";
 import { updateRats } from "./scene/Rats.ts";
 import { radioId, toggleRadio, updateRadio } from "./scene/Radio.ts";
+import { mapOpen, toggleMap } from "./ui/MapView.ts";
 import { fixDerail, fixMachine, updateAccidents } from "./gameplay/Accidents.ts";
 import { updateChallenges } from "./gameplay/Challenges.ts";
 import { hitPile, updateDebris } from "./scene/Debris.ts";
@@ -242,6 +243,7 @@ window.addEventListener("keydown", (e) => {
     if (introActive() || endingActive()) return;
     // Échap / P : ferme d'abord une fenêtre ouverte ; sinon, met le jeu en pause (ou le relance)
     if (e.code === "Escape" || e.code === "KeyP") {
+        if (mapOpen()) { toggleMap(false); return; }
         if (modalMode() !== "none" || bookOpen()) { closeBook(); closeModal(); }
         else setPause(!paused());
         return;
@@ -255,6 +257,8 @@ window.addEventListener("keydown", (e) => {
         if (n >= 0) { spaceHeld = true; holdT = 0; mineNode(n); }
         else goAct("lever", null);
     }
+    // M : carte de la mine (galeries, éboulis à dynamiter, position du mineur)
+    else if (e.code === "KeyM") toggleMap();
     else if (e.code === "KeyB") { if (bookOpen()) closeBook(); else openBook(); }
     // E : à côté du convoi, vide le sac dans le wagon ; à côté de l'extracteur, prend son minerai ; sinon lit le courrier
     else if (e.code === "KeyE" && modalMode() === "none" && !bookOpen()) {

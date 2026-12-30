@@ -37,9 +37,9 @@ const oreWagons = () => Math.min(MAX_ORE_WAGONS, 1 + state.lv.bin);
 
 /* Les blocs de minerai dans les wagons prennent la couleur de ce que contient le convoi :
    orange (fer), vert lumineux (uranium), gris terne (minerai pauvre), dans les mêmes proportions (state.convoyMix). */
-const wagonIron = mat("wagonIron", "#c8692a", { spec: 0.15, emissive: new Color3(0.12, 0.05, 0.01) });
-const wagonUranium = mat("wagonUranium", "#4ccf3c", { spec: 0.2, emissive: new Color3(0.05, 0.22, 0.04) });
-const wagonPoor = mat("wagonPoor", "#6d6a66", { spec: 0.05 });
+export const wagonIron = mat("wagonIron", "#c8692a", { spec: 0.15, emissive: new Color3(0.12, 0.05, 0.01) });
+export const wagonUranium = mat("wagonUranium", "#4ccf3c", { spec: 0.2, emissive: new Color3(0.05, 0.22, 0.04) });
+export const wagonPoor = mat("wagonPoor", "#6d6a66", { spec: 0.05 });
 /** Valeur fixe de 0 à 1 propre à chaque bloc : elle décide de sa sorte selon les proportions du convoi. */
 const chunkDraw = (wagon: number, i: number): number => { const v = Math.sin(wagon * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
 

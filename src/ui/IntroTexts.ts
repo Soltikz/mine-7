@@ -27,6 +27,7 @@ export const INTRO_TEXTS = {
         ["Espace", "piocher le gisement d'à côté ; loin des gisements : tirer le levier"],
         ["F", "monter dans le wagon passager (Z / S pour conduire)"],
         ["B", "ouvrir le registre"],
+        ["M", "carte de la mine (où poser la dynamite)"],
         ["E", "vider le sac (à côté d'un wagon), sinon lire le courrier"],
         ["Échap / P", "pause (lexique et commandes) ; fermer une fenêtre"],
     ] as [string, string][],
