@@ -1,4 +1,4 @@
-import { Color3, type Material, type Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
+import { Color3, type Material, Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
 import { scene } from "./MineScene.ts";
 import { oreMat, RAIL_Z, mat, trackZ } from "./EnvironmentBuilder.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
@@ -17,6 +17,10 @@ export interface OreNode {
     poor: boolean;
     /** Cristaux du gisement, pour changer leur matériau quand il repousse (riche ou pauvre). */
     crystals: { mesh: Mesh; good: Material }[];
+    /** Durée totale de la repousse en cours (pour la jauge). */
+    regrow: number;
+    /** Jauge au-dessus du gisement : fond sombre et barre de remplissage. */
+    bar: TransformNode; fill: Mesh;
 }
 export const nodes: OreNode[] = [];
 const MAX_HP = 14;
@@ -26,7 +30,7 @@ export const ZONE_RICH = [1, 1.5, 1.5, 2, 2.5];
 /** Le minerai d'une zone est de l'uranium (zones du fond). */
 export const isUranium = (zone: number): boolean => zone >= 3;
 const uraniumMat = mat("uranium", "#7dff6a", { emissive: new Color3(0.25, 0.9, 0.2) });
-const RESPAWN = 30;
+const RESPAWN = 14;          // secondes avant qu'un gisement épuisé repousse (moins avec la prospection)
 /* Minerai de mauvaise qualité : gris, sans éclat, il rapporte moitié moins par coup.
    Il est courant dans la première galerie (1 gisement sur 3) et très rare dans les galeries rouvertes (1 sur 25).
    Le tirage est refait chaque fois que le gisement repousse. */
@@ -39,6 +43,14 @@ function setPoor(n: OreNode, poor: boolean): void {
     for (const c of n.crystals) c.mesh.material = poor ? poorMat : c.good;
     n.glow.getChildMeshes().forEach(m => m.visibility = poor ? 0.35 : 1);   // halo très faible : il brille moins
 }
+/* matériaux des jauges : couleurs pleines, non éclairées, pour rester lisibles dans l'ombre */
+function flat(name: string, hex: string): Material {
+    const m = mat(name, hex, { emissive: Color3.FromHexString(hex) });
+    m.disableLighting = true;
+    return m;
+}
+const barBack = flat("barBack", "#14110e"), barOre = flat("barOre", "#ff9a3c"), barUranium = flat("barUranium", "#7dff6a");
+const barPoor = flat("barPoor", "#9a958e"), barRegrow = flat("barRegrow", "#5a8ad0");
 const veinGlow = mat("veinGlow", "#ffb060", { emissive: new Color3(0.9, 0.45, 0.15) });
 veinGlow.alpha = 0.16;
 veinGlow.disableLighting = true;
@@ -92,10 +104,20 @@ while (made < Z.nodeCount && guard++ < 800) {
     hit.parent = root;
     hit.visibility = 0.001;
     hit.metadata = { act: "node", id: nodes.length };
+    // jauge : ce qu'il reste dans le gisement (ou, s'il est épuisé, l'avancée de la repousse)
+    const bar = new TransformNode("nodeBar", scene);
+    bar.parent = root;
+    bar.position.y = 1.55;
+    bar.billboardMode = Mesh.BILLBOARDMODE_ALL;              // toujours tournée vers la caméra
+    const back = MeshBuilder.CreatePlane("nodeBarBack", { width: 0.9, height: 0.12 }, scene);
+    back.material = barBack; back.parent = bar; back.isPickable = false;
+    const fill = MeshBuilder.CreatePlane("nodeBarFill", { width: 0.86, height: 0.08 }, scene);
+    fill.parent = bar; fill.position.z = -0.01; fill.isPickable = false;
+    fill.setPivotPoint(new Vector3(-0.43, 0, 0));            // la barre se remplit de gauche à droite
     made++;
     root.setEnabled(zoneOpen(Z.id));
     const hp = Math.round(MAX_HP * ZONE_RICH[Z.id]);
-    const node: OreNode = { id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0, poor: false, crystals };
+    const node: OreNode = { id: nodes.length, zone: Z.id, root, pos: new Vector3(x, root.position.y, z), hp, max: hp, timer: 0, chunks, glow, kick: 0, poor: false, crystals, regrow: RESPAWN, bar, fill };
     setPoor(node, r() < POOR_CHANCE(Z.id));
     nodes.push(node);
 }
@@ -109,7 +131,7 @@ export function hitNode(id: number, amount: number): number {
     n.hp -= got;
     n.kick = 1;
     // la prospection géologique fait repousser les gisements plus vite
-    if (n.hp <= 0) { n.timer = RESPAWN / (1 + 0.35 * state.lv.rich); setLook(n); }
+    if (n.hp <= 0) { n.timer = n.regrow = RESPAWN / (1 + 0.35 * state.lv.rich); setLook(n); }
     return got;
 }
 export const nodeDepleted = (id: number): boolean => !nodes[id] || nodes[id].hp <= 0;
@@ -120,8 +142,23 @@ function setLook(n: OreNode): void {
     n.glow.setEnabled(n.hp > 0);
 }
 
-export function updateNodes(dt: number): void {
+/** Secondes avant que le gisement « id » repousse (0 s'il n'est pas épuisé). */
+export const regrowLeft = (id: number): number => Math.max(0, nodes[id]?.hp > 0 ? 0 : nodes[id]?.timer ?? 0);
+
+/** Couleur de la jauge selon le minerai : orange (fer), vert (uranium), gris (minerai pauvre), bleu (repousse). */
+function barColor(n: OreNode): Material { return n.hp <= 0 ? barRegrow : n.poor ? barPoor : isUranium(n.zone) ? barUranium : barOre; }
+
+/** Appelé à chaque image. near : position du mineur (les jauges ne s'affichent que près de lui). */
+export function updateNodes(dt: number, near?: Vector3): void {
     for (const n of nodes) {
+        // jauge visible à moins de 7 m du mineur
+        const show = !!near && Math.hypot(near.x - n.pos.x, near.z - n.pos.z) < 7;
+        n.bar.setEnabled(show);
+        if (show) {
+            const k = n.hp > 0 ? n.hp / n.max : 1 - n.timer / Math.max(0.1, n.regrow);
+            n.fill.scaling.x = Math.max(0.02, k);
+            n.fill.material = barColor(n);
+        }
         // tressaillement : le gisement s'écrase un peu puis reprend sa forme
         if (n.kick > 0) {
             n.kick = Math.max(0, n.kick - dt * 5);

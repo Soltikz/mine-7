@@ -25,7 +25,7 @@ const TABS = [...CHAPTERS.map(c => c.title), "V. Souvenirs"];
 let sel: UpgradeId = "pick";               // achat dont la fiche est affichée à gauche
 
 /** Ce qu'on peut dire d'un achat : niveau, prix, et la raison s'il est verrouillé. */
-function status(u: UpgradeDef) {
+export function status(u: UpgradeDef) {
     const lvl = state.lv[u.id];
     const maxed = lvl >= u.max;
     const cost = upgradeCost(u, lvl);

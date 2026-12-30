@@ -141,3 +141,11 @@ export const machaP = person("machaP", { url: womanUrl, height: 1.2, hat: "scarf
     colors: { Orange: "#7a4a30", White: "#d9d0bd", Grey: "#5a4630" } });
 export const michaP = person("michaP", { url: minerUrl, height: 1.02, hat: "cap",
     colors: { Worker_Vest: "#3a4a3a", Worker_Yellow: "#2a2622", Moustache: "#c49a80" } });
+
+/** Ouvrier de la brigade de choc (scene/Brigade.ts) : le modèle du mineur, en bleu de travail et casquette,
+    avec une couleur de veste un peu différente pour chacun. */
+const WORKER_VESTS = ["#4a5a6a", "#5a4a3a", "#3e5a44"];
+export function makeWorker(i: number): Person {
+    return person("workerP" + i, { url: minerUrl, height: 1.74 + (i % 2) * 0.06, hat: "cap", hatColor: "#2a2622",
+        colors: { Worker_Vest: WORKER_VESTS[i % 3], Worker_Yellow: "#6a6050" } });
+}

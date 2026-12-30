@@ -216,7 +216,7 @@ function shipDynamite(): void {
         state.dynamite++;
         bus.emit("DYNAMITE_SENT", state.dynamite);
         // grand message (Notice.ts) : la dynamite va directement dans le stock, il n'y a rien à ramasser
-        bus.emit("NOTICE", { t: "Le Parti vous envoie de la dynamite", s: "Elle est dans votre stock. Approchez-vous d'une croix rouge et cliquez dessus pour faire sauter l'éboulis." });
+        bus.emit("NOTICE", { t: "Le Parti vous envoie de la dynamite", s: "Elle est dans votre stock. Approchez-vous d'un panneau « dynamite ici » et cliquez dessus pour faire sauter l'éboulis." });
     }
 }
 /** Retire un bâton de dynamite du stock. */

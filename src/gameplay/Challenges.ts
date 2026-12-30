@@ -2,6 +2,7 @@ import { bus } from "../core/EventBus.ts";
 import { state } from "../core/GameState.ts";
 import { CHALLENGE_TEXTS } from "../data/ExtraTexts.ts";
 import { notice } from "../ui/Notice.ts";
+import { inspectionPhase } from "./Inspection.ts";
 
 /* Défis du contremaître : de petits objectifs facultatifs, proposés de temps en temps (toutes les 3 à 4 minutes).
    Réussi à temps : une prime en roubles (parfois une caisse de dynamite). Raté : rien de grave, juste pas de prime.
@@ -61,7 +62,7 @@ function finish(ok: boolean): void {
 
 /** Appelé à chaque image pendant la partie (pas pendant les pauses, le registre ou les lettres). */
 export function updateChallenges(dt: number): void {
-    if (state.ending || state.tutoStep < 99) return;
+    if (state.ending || state.tutoStep < 99 || inspectionPhase() === "visit") return;   // (en pause pendant l'inspection)
     if (!cur) {
         nextT -= dt;
         if (nextT <= 0) start();

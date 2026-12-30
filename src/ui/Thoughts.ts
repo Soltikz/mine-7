@@ -42,7 +42,11 @@ export function updateThoughts(dt: number): void {
     if (idleT <= 0) think("idle");
 }
 
-bus.on("DELIVERED", () => { if (Math.random() < 0.35) think("delivered"); });
+// livraison : si du minerai a disparu en route, Volkov comprend qu'on le sabote
+bus.on("DELIVERED", (p) => {
+    if ((p as { lost: number }).lost > 0) setTimeout(() => think("skim", true), 1200);
+    else if (Math.random() < 0.35) think("delivered");
+});
 bus.on("LETTER_CHANGED", () => {
     const l = currentLetter();
     if (l) setTimeout(() => think(l.kind === "secret" ? "secretLetter" : l.kind === "family" ? "familyLetter" : "start"), 600);

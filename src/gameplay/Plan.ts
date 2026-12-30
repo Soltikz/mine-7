@@ -1,6 +1,7 @@
 import { bus } from "../core/EventBus.ts";
 import { applyEffects, end, state, toast } from "../core/GameState.ts";
 import { notice } from "../ui/Notice.ts";
+import { inspectionPhase } from "./Inspection.ts";
 
 /* Les Plans du Parti : le rythme du jeu (il n'y a plus de jours).
    Le Parti fixe un quota de minerai à livrer avant une date limite. Le premier quota est estimé d'après
@@ -115,6 +116,7 @@ export function extendPlan(sec: number): void { state.plan.left += sec; state.pl
 export function updatePlan(dt: number): void {
     if (state.ending) return;
     if (state.plan.dur === 0) { startPlan(0); return; }     // nouvelle partie : premier Plan
+    if (inspectionPhase() === "visit") return;             // garde-à-vous pendant l'inspection : le chrono attend
     state.plan.left -= dt;
     if (state.plan.left <= 60 && !state.warned.includes("plan60")) {
         state.warned.push("plan60");

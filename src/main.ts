@@ -4,11 +4,11 @@ import { addToPack, depositPack, dispatch, recompute, state, takeFromExtractor, 
 import { currentLetter, updateNarrative } from "./gameplay/NarrativeEngine.ts";
 import { updatePlan } from "./gameplay/Plan.ts";
 import { repairWagon, updateOpposition, useHideout } from "./gameplay/Opposition.ts";
-import { updateInspection } from "./gameplay/Inspection.ts";
+import { forceInspection, updateInspection } from "./gameplay/Inspection.ts";
 import { hideoutId, stoveBurn, stoveId, trapId, updateStoryProps } from "./scene/StoryProps.ts";
 import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
 import { bookMesh, letterMesh, miningBurst, RAIL_Z, EXTR_X } from "./scene/EnvironmentBuilder.ts";
-import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield } from "./scene/Nodes.ts";
+import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield, regrowLeft } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
 import { updateTram } from "./scene/Tram.ts";
 import { updateRats } from "./scene/Rats.ts";
@@ -16,12 +16,15 @@ import { radioId, toggleRadio, updateRadio } from "./scene/Radio.ts";
 import { fixDerail, fixMachine, updateAccidents } from "./gameplay/Accidents.ts";
 import { updateChallenges } from "./gameplay/Challenges.ts";
 import { hitPile, updateDebris } from "./scene/Debris.ts";
+import { updateNudge } from "./gameplay/Nudge.ts";
+import { updateBrigade } from "./scene/Brigade.ts";
+import { fillZcart, updateZoneCarts, zcartFull, zcartPos, zcarts } from "./scene/ZoneCarts.ts";
 import "./ui/Flashback.ts";      // flashback quand on trouve un objet caché dans les décombres
 import "./ui/PlanReport.ts";     // rapport de fin de Plan (il s'ouvre tout seul à la fin de chaque Plan)
 import { canBlast, placeCharge, plugSpot, updateZones, ZONES } from "./scene/Zones.ts";
-import { cartState, cartX, endDrive, nearSeat, startDrive, trainStopped, updateCart } from "./scene/CartController.ts";
+import { cartState, cartX, convoyCars, endDrive, nearSeat, startDrive, trainStopped, updateCart } from "./scene/CartController.ts";
 import { updateCamera } from "./scene/FollowCamera.ts";
-import { acting, alight, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
+import { acting, alight, atAttention, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
 import { paused, setPause } from "./ui/Pause.ts";
 import { notice } from "./ui/Notice.ts";
 import { showcaseActive, updateShowcase } from "./ui/Showcase.ts";
@@ -59,7 +62,7 @@ function pickAct(x: number, y: number): { act: string; point: Vector3 | null; id
     const md = hit.pickedMesh.metadata as { act: string; id?: number };
     // gros objets (wagons, extracteur) : on ne garde pas l'endroit cliqué (qui peut être au bout opposé du wagon)
     // mais le point de l'objet le plus proche du mineur ; la portée se mesure donc depuis le bord le plus proche
-    if (md.act === "cart" || md.act === "seat" || md.act === "extractor") {
+    if (md.act === "cart" || md.act === "seat" || md.act === "extractor" || md.act === "zcart") {
         const b = hit.pickedMesh.getBoundingInfo().boundingBox, p = charPos();
         const near = new Vector3(
             Math.max(b.minimumWorld.x, Math.min(b.maximumWorld.x, p.x)), hit.pickedPoint?.y ?? 0,
@@ -74,7 +77,8 @@ function interact(act: string, point: Vector3 | null, id: number): void {
     // le convoi est parti : on ne peut rien y déposer, on le dit au joueur
     if (act === "cart" && cartState() !== "IDLE_LOADING") { notice("Le convoi n'est pas à quai", "Attendez qu'il revienne pour déposer votre minerai.", "warn"); return; }
     if (act === "seat" && state.riding) { toggleRide(); return; }
-    if (act === "node" && nodeDepleted(id)) { return; }
+    // gisement épuisé : on le dit (avant, rien ne se passait et le joueur croyait être trop loin)
+    if (act === "node" && nodeDepleted(id)) { notice("Gisement épuisé", `Il repousse dans ${Math.ceil(regrowLeft(id))} s. Piochez un autre gisement en attendant.`, "info", 2.5); return; }
     // le mineur doit être assez près ; l'action se déclenche pendant son geste
     goAct(act as ActKind, point, id);
 }
@@ -102,10 +106,18 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (state.ending) return false;
     // tas de décombres : un coup de pioche (au dernier, il s'effondre et peut révéler un objet caché)
     if (act === "debris") { hitPile(id); pickHit(); kick(0.08); return false; }
+    // wagonnet de galerie : on y vide son sac sur place, il ira seul verser le minerai dans le convoi
+    if (act === "zcart") {
+        const n = fillZcart(id);
+        if (n > 0) { oreDrop(n); floatAt(zcartPos(id).add(new Vector3(0, 1.5, 0)), "+" + n, "ore"); }
+        else if (state.pack < 1) notice("Sac à dos vide", "Piochez d'abord du minerai, puis videz-le ici.", "info", 2.5);
+        else if (zcartFull(id)) notice("Wagonnet plein", "Il se vide dans le convoi dès que celui-ci est à quai et qu'il reste de la place.", "warn", 3.5);
+        return false;
+    }
     if (act === "node") {
         const n = nodes[id];
         const room = state.packCap - state.pack;
-        if (room < 1) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return false; }
+        if (room < 1) { notice("Sac à dos plein", "Videz-le dans le wagon à quai ou dans un wagonnet de galerie (clic ou E).", "warn"); bus.emit("PACK_FULL"); return false; }
         // les zones profondes rapportent plus par coup (ZONE_RICH : ×1 à ×2,5)
         // minerai pauvre (gris) : moitié moins par coup (nodeYield), mais au moins 1
         const got = hitNode(id, Math.min(Math.max(1, Math.round(state.clickPower * ZONE_RICH[n.zone] * nodeYield(id))), room));
@@ -165,10 +177,28 @@ function useProp(id: number): void {
 let holdNode = -1;          // gisement visé par le clic maintenu (-1 : aucun)
 let spaceHeld = false;      // touche Espace enfoncée
 let holdT = 0;              // temps écoulé depuis le dernier coup donné en restant appuyé
-function canPlay(): boolean { return !introActive() && !endingActive() && !paused() && !showcaseActive() && modalMode() === "none" && !bookOpen(); }
+function canPlay(): boolean { return !atAttention() && !introActive() && !endingActive() && !paused() && !showcaseActive() && modalMode() === "none" && !bookOpen(); }
 /** Coup de pioche sur le gisement id, avec le message « sac plein » si besoin. */
+/** Point du convoi le plus proche du mineur, s'il est à portée de main (2,4 m) ; sinon null. */
+function nearConvoy(): Vector3 | null {
+    const p = charPos();
+    let best: Vector3 | null = null, bd = 2.4;
+    for (const c of convoyCars()) {
+        // une voiture fait environ 2 m de long : on prend le point de son axe le plus proche du mineur
+        const x = Math.max(c.x - 1, Math.min(c.x + 1, p.x));
+        const d = Math.hypot(p.x - x, p.z - c.z) - 0.6;
+        if (d < bd) { bd = d; best = new Vector3(x, 0.6, c.z); }
+    }
+    return best;
+}
+/** Wagonnet de galerie à portée de main (2,4 m), ou -1. */
+function nearZcart(): number {
+    const p = charPos();
+    const c = zcarts.find(c => c.root.isEnabled() && Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 2.4);
+    return c ? c.zone : -1;
+}
 function mineNode(id: number): void {
-    if (state.pack >= state.packCap) { notice("Sac à dos plein", "Videz-le dans le wagon à quai (cliquez sur le wagon).", "warn"); bus.emit("PACK_FULL"); return; }
+    if (state.pack >= state.packCap) { notice("Sac à dos plein", "Videz-le dans le wagon à quai ou dans un wagonnet de galerie (clic ou E).", "warn"); bus.emit("PACK_FULL"); return; }
     interact("node", null, id);
 }
 function holdMining(dt: number): void {
@@ -225,7 +255,15 @@ window.addEventListener("keydown", (e) => {
         else goAct("lever", null);
     }
     else if (e.code === "KeyB") { if (bookOpen()) closeBook(); else openBook(); }
-    else if (e.code === "KeyE" && currentLetter() && modalMode() === "none" && !bookOpen()) openLetter();   // le courrier se lit de n'importe où
+    // E : à côté du convoi, vide le sac dans le wagon ; à côté de l'extracteur, prend son minerai ; sinon lit le courrier
+    else if (e.code === "KeyE" && modalMode() === "none" && !bookOpen()) {
+        const near = nearConvoy(), zc = nearZcart();
+        if (zc >= 0 && state.pack >= 1) interact("zcart", zcartPos(zc), zc);
+        else if (near && state.pack >= 1) interact("cart", near, 0);
+        else if (state.lv.drill > 0 && Math.hypot(charPos().x - (EXTR_X + 2.4), charPos().z - RAIL_Z) < 3 && (state.extractorOre >= 1 || state.machineBroken > 0)) interact("extractor", null, 0);
+        else if (currentLetter()) openLetter();   // le courrier se lit de n'importe où
+        else if (near) interact("cart", near, 0); // sac vide : le message « sac à dos vide » l'explique
+    }
     else if (e.code === "KeyF") toggleRide();
 });
 
@@ -234,7 +272,7 @@ window.addEventListener("keydown", (e) => {
 function hints(): void {
     if (state.tutoStep < 99) return;                 // pas pendant le tutoriel
     const p = charPos();
-    // près d'une croix rouge : ce qu'est un éboulis, et comment l'ouvrir
+    // près d'un panneau de dynamitage : ce qu'est un éboulis, et comment l'ouvrir
     if (!state.warned.includes("hintCross")) {
         for (const z of ZONES) {
             if (!z.plug || !canBlast(z.id)) continue;
@@ -242,7 +280,7 @@ function hints(): void {
             if (Math.hypot(p.x - s.look[0], p.z - s.look[1]) < 5) {
                 state.warned.push("hintCross");
                 notice("Un éboulis bloque une galerie", state.dynamite > 0
-                    ? "Vous avez de la dynamite : cliquez sur la croix rouge, puis éloignez-vous vite !"
+                    ? "Vous avez de la dynamite : cliquez sur le panneau « dynamite ici », puis éloignez-vous vite !"
                     : "Derrière : des gisements plus riches. Il faut de la dynamite, que le Parti envoie quand vous livrez beaucoup.", "info", 6);
                 break;
             }
@@ -272,9 +310,11 @@ function frame(dt: number): void {
     tick(dt);
     updateCart(dt);
     updateCharacter(dt);
-    updateNodes(dt);
+    updateNodes(dt, charPos());
     updateRats(dt, t);
     updateDebris(dt);
+    updateZoneCarts(dt);
+    updateBrigade(dt);
     updateRadio(dt, t);
     updateZones(dt, t);
     updateExtractor(dt, t);
@@ -292,6 +332,7 @@ function frame(dt: number): void {
     updateInspection(storyDt);
     updateAccidents(storyDt);
     updateChallenges(storyDt);
+    updateNudge(storyDt);
     updateStoryProps(dt, t);
     updateAudio(dt);
     updateStatusProps(t);
@@ -312,4 +353,4 @@ setInterval(() => {
     if (now - lastFrame > 600) { frame(0.25); lastFrame = now - 400; }
 }, 250);
 
-(window as unknown as Record<string, unknown>).__k = { goAct, state, scene, camera, dispatch, bookMesh, nodes, cartState };
+(window as unknown as Record<string, unknown>).__k = { goAct, state, scene, camera, dispatch, bookMesh, nodes, cartState, bus, forceInspection };

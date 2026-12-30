@@ -5,6 +5,7 @@ import { box, EXTR_X, ironMat, mat, oreMat, RAIL_Z, woodMat, trackZ } from "./En
 import { cartX, seatPose, seatX } from "./CartController.ts";
 import { nodeDepleted, nodes } from "./Nodes.ts";
 import { pilePos } from "./Debris.ts";
+import { zcartPos, zcarts } from "./ZoneCarts.ts";
 import { floorHeight } from "./Cave.ts";
 import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
@@ -17,7 +18,7 @@ import minerUrl from "../assets/models/Miner.glb?inline";
 
 /* Le contremaître : un mineur soviétique à la 3e personne, déplaçable au clavier (ZQSD / flèches). */
 type Anim = "swing" | "pull" | "touch";
-export type ActKind = "node" | "cart" | "extractor" | "lever" | "book" | "letter" | "plug" | "seat" | "prop" | "debris";
+export type ActKind = "node" | "cart" | "extractor" | "lever" | "book" | "letter" | "plug" | "seat" | "prop" | "debris" | "zcart";
 /** Objets ajoutés par l'histoire (poêle, planque…) : position au sol de chacun, repérée par son numéro. */
 const propSpots: [number, number][] = [];
 /** Déclare un objet sur lequel on peut agir (action « prop ») ; renvoie son numéro. */
@@ -374,6 +375,8 @@ const BLOCKS = [
     { x0: -1.25, x1: 2.45, z0: -3.7, z1: -1.7 },   // bureau
     { x0: 1.75, x1: 3.3, z0: -0.95, z1: 0.3 },     // levier
     { x0: EXTR_X - 1.7, x1: EXTR_X + 1.8, z0: RAIL_Z - 1.5, z1: RAIL_Z + 1.5 },  // extracteur
+    // wagonnets de galerie (on ne passe pas à travers)
+    ...zcarts.map(c => ({ x0: c.pos.x - 0.85, x1: c.pos.x + 0.85, z0: c.pos.z - 0.85, z1: c.pos.z + 0.85 })),
 ];
 interface Spot { x: number; z: number; look: [number, number]; anim: Anim }
 function spotFor(kind: ActKind, id: number): Spot {
@@ -387,6 +390,7 @@ function spotFor(kind: ActKind, id: number): Spot {
         case "prop": return { x: 0, z: 0, look: propSpots[id], anim: "touch" };
         case "extractor": return { x: EXTR_X + 3.2, z: RAIL_Z - 2.0, look: [EXTR_X + 2.4, RAIL_Z], anim: "touch" };
         // tas de décombres : on le pioche comme un gisement
+        case "zcart": { const p = zcartPos(id); return { x: p.x, z: p.z - 1.2, look: [p.x, p.z], anim: "touch" }; }
         case "debris": { const p = pilePos(id); return { x: p.x, z: p.z, look: [p.x, p.z], anim: "swing" }; }
         default: {
             // gisement : on se place du côté d'où l'on vient
@@ -434,7 +438,7 @@ const REACH = 2.3;
     (gisement, wagon, levier, bureau…) ; sinon un message le demande. Il se tourne vers l'objet et fait le geste,
     et l'action du jeu part au milieu du geste. Un clic = un geste (pas de coups enchaînés). */
 export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
-    if (anim) return;
+    if (anim || attention) return;                  // (au garde-à-vous, on ne fait rien)
     if (state.riding) { return; }
     // point visé : le centre du gisement, sinon l'endroit cliqué, sinon l'objet lui-même (touches Espace, E…)
     const s = spotFor(kind, id);
@@ -442,7 +446,7 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
     let tz = kind === "node" ? nodes[id].pos.z : kind === "debris" ? s.look[1] : point ? point.z : s.look[1];
     // wagons et extracteur sont de gros objets : main.ts donne déjà le point de l'objet le plus proche du mineur ;
     // on accorde en plus une marge (0,9 m en x, 0,7 m en z) pour que le joueur n'ait pas à se coller à la caisse
-    if (point && (kind === "cart" || kind === "seat" || kind === "extractor")) {
+    if (point && (kind === "cart" || kind === "seat" || kind === "extractor" || kind === "zcart")) {
         const cl = (v: number, a: number) => Math.max(-a, Math.min(a, v));
         tx = point.x + cl(root.position.x - point.x, 0.9);
         tz = point.z + cl(root.position.z - point.z, 0.7);
@@ -483,6 +487,12 @@ export function alight(): void {
     root.position.set(px, floorHeight(px, pz), pz);
 }
 
+/* Garde-à-vous : pendant la visite de l'inspecteur, le mineur s'arrête net et se tourne vers lui (Inspection.ts). */
+let attention: [number, number] | null = null;
+/** Met le mineur au garde-à-vous, tourné vers le point « look » ; null : il peut de nouveau bouger. */
+export function setAttention(look: [number, number] | null): void { attention = look; }
+export const atAttention = (): boolean => attention !== null;
+
 export function updateCharacter(dt: number): void {
     // assis dans le wagon passager : le mineur suit le siège, jambes repliées (voir sitPose), et ne peut pas marcher
     seated = state.riding;
@@ -493,6 +503,17 @@ export function updateCharacter(dt: number): void {
         pending = null; anim = null; swing = null; blendW = 0;
         play("Idle");
         shadowBlob.position.set(s.x, 0.5, s.z);
+        return;
+    }
+    if (attention) {
+        // immobile, bien droit, le regard sur l'inspecteur (on tourne doucement vers lui)
+        pending = null; anim = null; swing = null; blendW = 0;
+        let dy = Math.atan2(attention[0] - root.position.x, attention[1] - root.position.z) - yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        yaw += dy * Math.min(1, dt * 6);
+        root.rotation.y = yaw;
+        play("Idle");
         return;
     }
     // clavier : ZQSD / WASD / flèches

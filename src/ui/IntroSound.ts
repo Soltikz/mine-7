@@ -317,3 +317,20 @@ export function glassBreak(): void {
         o.connect(env(at, 0.05, 0.001, 0.12 + Math.random() * 0.15)); o.start(at); o.stop(at + 0.35);
     }
 }
+
+/** Couinement de rat : deux ou trois petits cris très aigus (note qui glisse vers le haut puis retombe). vol : 0 à 1 (distance). */
+export function squeak(vol = 1): void {
+    if (!ctx || vol <= 0.02) return;
+    const t0 = now();
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+        const t = t0 + i * 0.13;
+        const o = ctx.createOscillator();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(2600, t);
+        o.frequency.exponentialRampToValueAtTime(4200, t + 0.04);
+        o.frequency.exponentialRampToValueAtTime(3000, t + 0.09);
+        o.connect(env(t, 0.06 * vol, 0.005, 0.08));
+        o.start(t); o.stop(t + 0.12);
+    }
+}

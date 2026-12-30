@@ -13,5 +13,7 @@ export const THOUGHTS: Record<string, string[]> = {
     planOk: ["Le Plan est rempli. Pour combien de temps ?", "Ils sont contents. Pour cette fois."],
     dynamite: ["De la dynamite. Ils veulent qu'on creuse plus profond.", "Une caisse de dynamite… Attention aux mains."],
     zone: ["Plus profond, l'air est plus lourd.", "Personne n'était descendu ici depuis des années."],
+    upgrade: ["Avec ces roubles, je pourrais réquisitionner du matériel.", "Toujours la même vieille pioche… Le registre, Grigori."],
+    skim: ["On me sabote. Il manque du minerai… Qui pourrait faire ça ?", "Le compte n'y est pas. Quelqu'un se sert dans mes wagons."],
     idle: ["Micha doit avoir grandi.", "Six ans au camp… et me voilà encore sous terre.", "Il fait froid, même ici.", "Les lanternes tiennent encore. Pour l'instant."],
 };

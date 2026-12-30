@@ -1,4 +1,4 @@
-import { Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
+import { Color3, Mesh, MeshBuilder, TransformNode, Vector3 } from "@babylonjs/core";
 import { scene } from "./MineScene.ts";
 import { mat } from "./EnvironmentBuilder.ts";
 import { floorHeight } from "./Cave.ts";
@@ -6,11 +6,13 @@ import { openInside } from "./Zones.ts";
 import { charPos } from "./Character.ts";
 import { bus } from "../core/EventBus.ts";
 import { nodes } from "./Nodes.ts";
+import { squeak } from "../ui/IntroSound.ts";
 
 /* Des rats traversent la galerie de temps en temps, et détalent quand on pioche à côté d'eux.
    Ce n'est que du décor : ils courent d'un point à un autre du sol, puis disparaissent dans l'ombre. */
 
-const fur = mat("ratFur", "#3a332e", { spec: 0.05 });
+// pelage gris-brun assez clair, avec un léger éclat : sinon les rats disparaissaient dans l'ombre du sol
+const fur = mat("ratFur", "#6e6158", { spec: 0.05, emissive: new Color3(0.07, 0.06, 0.05) });
 const pink = mat("ratPink", "#b88a80", { spec: 0.05 });
 
 interface Rat { root: TransformNode; legs: Mesh[]; tail: Mesh; from: Vector3; to: Vector3; k: number; dur: number; on: boolean }
@@ -35,10 +37,11 @@ function buildRat(i: number): Rat {
         l.position.set(x, 0.03, z); l.material = pink; l.parent = root; legs.push(l);
     }
     for (const m of root.getChildMeshes()) m.isPickable = false;
+    root.scaling.setAll(1.7);            // un gros rat de mine : plus facile à voir
     root.setEnabled(false);
     return { root, legs, tail, from: new Vector3(), to: new Vector3(), k: 0, dur: 1, on: false };
 }
-for (let i = 0; i < 3; i++) rats.push(buildRat(i));
+for (let i = 0; i < 4; i++) rats.push(buildRat(i));
 
 /** Fait courir un rat libre de « from » dans une direction au hasard, sur environ « len » mètres. Renvoie vrai s'il est parti. */
 function run(from: Vector3, len: number): boolean {
@@ -51,24 +54,27 @@ function run(from: Vector3, len: number): boolean {
         const mid = Vector3.Lerp(from, to, 0.5);
         if (!openInside(from.x, from.z) || !openInside(to.x, to.z) || !openInside(mid.x, mid.z)) continue;
         r.from.copyFrom(from); r.to.copyFrom(to);
-        r.k = 0; r.dur = len / (3 + Math.random() * 1.5);      // 3 à 4,5 m/s : ça file vite
+        r.k = 0; r.dur = len / (2 + Math.random());      // 2 à 3 m/s : ça file, mais on a le temps de le voir
         r.on = true; r.root.setEnabled(true);
+        // il couine en partant : plus fort quand il est près du mineur
+        const p = charPos();
+        squeak(Math.max(0, 1 - Math.hypot(from.x - p.x, from.z - p.z) / 14));
         return true;
     }
     return false;
 }
 
-let nextT = 12;
+let nextT = 8;
 /** Appelé à chaque image : fait avancer les rats, et en lâche un de temps en temps près du mineur. */
 export function updateRats(dt: number, t: number): void {
     nextT -= dt;
     if (nextT <= 0) {
-        nextT = 14 + Math.random() * 22;
+        nextT = 8 + Math.random() * 12;
         // départ à 5 à 9 m du mineur, pour qu'on le voie passer sans qu'il apparaisse sous ses pieds
         // (plusieurs essais : beaucoup de points tirés au hasard tombent dans la roche)
         const p = charPos();
         for (let i = 0; i < 12; i++) {
-            const a = Math.random() * Math.PI * 2, d = 4 + Math.random() * 5;
+            const a = Math.random() * Math.PI * 2, d = 3 + Math.random() * 4;
             if (run(new Vector3(p.x + Math.cos(a) * d, 0, p.z + Math.sin(a) * d), 4 + Math.random() * 4)) break;
         }
     }
@@ -87,7 +93,7 @@ export function updateRats(dt: number, t: number): void {
 
 /* Un coup de pioche fait parfois détaler un rat caché près du gisement. */
 bus.on("MINED", () => {
-    if (Math.random() > 0.12) return;
+    if (Math.random() > 0.2) return;
     const p = charPos();
     let best = -1, bd = 3;
     nodes.forEach((n, i) => { const d = Math.hypot(n.pos.x - p.x, n.pos.z - p.z); if (d < bd) { bd = d; best = i; } });

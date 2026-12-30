@@ -137,7 +137,7 @@ function plugShot(): { a: Cam; b: Cam } {
     const pl = z.plug!;
     const dx = pl.stand[0] - pl.x, dz = pl.stand[1] - pl.z, d = Math.hypot(dx, dz) || 1;
     const ux = dx / d, uz = dz / d;                    // direction : de l'éboulis vers la galerie
-    // on vise la planche à croix rouge (1,8 m devant l'éboulis), un peu au-dessus pour voir aussi le tas de roches
+    // on vise le panneau de dynamitage (1,8 m devant l'éboulis), un peu au-dessus pour voir aussi le tas de roches
     const board = v(pl.x + ux * 1.6, 1.7, pl.z + uz * 1.6);
     const cam = (side: number) => v(pl.x + ux * 6.0 - uz * side, 2.4, pl.z + uz * 6.0 + ux * side);
     return { a: { pos: cam(1.2), tgt: board }, b: { pos: cam(-0.8), tgt: board } };
@@ -160,7 +160,7 @@ const SHOTS: Shot[] = [
     { start: 22.5, dur: 7.5, from: () => ({ pos: v(-8.5, 2.0, -1.6), tgt: v(cartX(), 1.0, RAIL_Z) }), to: () => ({ pos: v(0.5, 2.2, -2.2), tgt: v(X_DOOR, 1.4, RAIL_Z) }) },
     // 5. le registre rouge sur le bureau : la caméra s'en approche doucement, en plongée
     { start: 30, dur: 5, from: () => bookCam(1.7), to: () => bookCam(1.15) },
-    // 6. l'éboulis marqué d'une croix : la dynamite du Parti
+    // 6. l'éboulis marqué d'un panneau : la dynamite du Parti
     { start: 35, dur: 5.5, from: () => plugCams.a, to: () => plugCams.b },
     // 7. le bureau sous l'ampoule : la lettre de la famille
     { start: 40.5, dur: 8, from: () => ({ pos: v(2.2, 2.3, -0.4), tgt: v(0.6, 1.05, -2.7) }), to: () => ({ pos: v(1.2, 1.9, -0.9), tgt: v(0.6, 1.05, -2.7) }) },

@@ -6,14 +6,15 @@ import { charPos } from "../scene/Character.ts";
 import { cartX } from "../scene/CartController.ts";
 import { EXTR_X, RAIL_Z } from "../scene/EnvironmentBuilder.ts";
 import type { UpgradeId } from "../gameplay/Upgrades.ts";
-import { closeBook } from "./UpgradeModal.ts";
+import { bookOpen, closeBook, openBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
 import { tramView } from "../scene/Tram.ts";
 import { notice } from "./Notice.ts";
 
 /* Présentation d'un achat : juste après une réquisition au registre, la caméra va montrer pendant
    quelques secondes ce qui vient d'être acheté (l'extracteur au fond de la galerie, le convoi, le mineur…),
-   avec un grand message qui explique à quoi ça sert. Le joueur n'a rien à faire ; il reprend la main ensuite.
+   avec un grand message qui explique à quoi ça sert. Ensuite, si l'achat venait du registre, le registre se rouvre
+   tout seul à la même page : on peut enchaîner les achats sans perdre de temps.
    Pendant la présentation, la partie est en pause (main.ts n'appelle que updateShowcase et le décor). */
 
 type Where = "miner" | "cart" | "extractor" | "tram";
@@ -31,10 +32,11 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     boots: { where: "miner", title: "Bottes cloutées", text: "Le mineur marche plus vite." },
     rich: { where: "miner", title: "Prospection géologique", text: "Les gisements donnent plus de minerai et repoussent plus vite." },
     drill2: { where: "extractor", title: "Foreuse pneumatique", text: "L'extracteur du fond produit beaucoup plus de minerai." },
-    brigade: { where: "miner", title: "Brigade de choc", text: "Des ouvriers remplissent votre sac à dos tout seuls, même quand vous ne piochez pas." },
+    brigade: { where: "miner", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine et vient piocher près de vous : la brigade remplit votre sac à dos, même quand vous ne piochez pas." },
 };
 
-const DUR = 4.5;                       // durée de la présentation (secondes)
+const DUR = 3.2;                       // durée de la présentation (secondes)
+let backToBook = false;                // rouvrir le registre à la fin
 let t = -1;                            // temps écoulé (-1 : pas de présentation)
 let target = Vector3.Zero();           // ce que la caméra regarde
 let saved: { a: number; b: number; r: number; tgt: Vector3 } | null = null;
@@ -85,6 +87,7 @@ bus.on("UPGRADED", (id) => {
     if (state.ending) return;
     const s = SHOW[id as UpgradeId];
     if (!s) return;
+    backToBook = bookOpen();
     closeBook();
     // on garde la place de la caméra du jeu, pour l'y remettre à la fin
     saved = { a: camera.alpha, b: camera.beta, r: camera.radius, tgt: camera.target.clone() };
@@ -113,6 +116,7 @@ export function updateShowcase(dt: number): void {
             camera.alpha = saved.a; camera.beta = saved.b; camera.radius = saved.r;
             saved = null;
         }
+        if (backToBook && !state.ending) { backToBook = false; openBook(); }
     }
 }
 bus.on("RESET", () => { t = -1; saved = null; });
