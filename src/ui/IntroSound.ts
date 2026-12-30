@@ -340,3 +340,39 @@ export function squeak(vol = 1): void {
         o.start(t); o.stop(t + 0.12);
     }
 }
+
+/** Applaudissements d'une salle : des centaines de petits claquements (bruit filtré très court), au hasard,
+    qui montent, durent « dur » secondes puis s'éteignent. */
+export function applause(dur = 5, vol = 0.5): void {
+    if (!ctx) return;
+    const t0 = now();
+    const n = Math.round(dur * 90);
+    for (let i = 0; i < n; i++) {
+        const at = t0 + Math.random() * dur;
+        const k = Math.min(1, (at - t0) / 0.6, (t0 + dur - at) / 1.2);     // montée et extinction
+        const src = noise(at);
+        src.connect(filter("bandpass", 900 + Math.random() * 1800, 1.6)).connect(env(at, Math.max(0.002, vol * 0.12 * k * (0.5 + Math.random() * 0.5)), 0.003, 0.05));
+        src.stop(at + 0.08);
+    }
+}
+/** Flash d'un photographe (ampoule au magnésium) : petit « pop » sec puis un sifflement aigu. */
+export function flash(): void {
+    if (!ctx) return;
+    const t = now(), src = noise(t);
+    src.connect(filter("highpass", 2500, 0.8)).connect(env(t, 0.12, 0.002, 0.12));
+    src.stop(t + 0.2);
+    const o = ctx.createOscillator();
+    o.type = "sine"; o.frequency.setValueAtTime(7200, t); o.frequency.exponentialRampToValueAtTime(5200, t + 0.6);
+    o.connect(env(t, 0.01, 0.02, 0.6)); o.start(t); o.stop(t + 0.7);
+}
+/** Pluie contre une vitre : bruit filtré continu, plus quelques gouttes ; s'arrête avec windStop (même canal que le vent). */
+export function rain(vol = 0.25): void {
+    windStart(vol);
+    if (!ctx) return;
+    const t0 = now();
+    for (let i = 0; i < 160; i++) {
+        const at = t0 + Math.random() * 18, src = noise(at);
+        src.connect(filter("bandpass", 3000 + Math.random() * 3000, 3)).connect(env(at, 0.02 + Math.random() * 0.03, 0.002, 0.03));
+        src.stop(at + 0.05);
+    }
+}

@@ -53,8 +53,10 @@ export function allLines(): { who: Who; text: string }[] {
     add("seriozha", DEPART.family[1], DEPART.refuse[1]);
     for (const w of Object.values(WARN)) add(letterVoice(w.from, "x"), w.text);
     // fins
-    add("narr", ...HERO.radio, HERO.convoy, HERO.poster, HERO.desk, HERO.deskBitter);
-    add("seriozha", ESCAPE.seriozha);
+    add("narr", ...HERO.radio, HERO.convoy, HERO.poster, HERO.hall, HERO.front, HERO.frontBitter, HERO.home, HERO.homeBitter, ...HERO.last, ...HERO.lastBitter);
+    add("party", HERO.speech);                                         // le dignitaire, à la tribune
+    add("seriozha", ESCAPE.seriozha, ESCAPE.guide);
+    add("narr", ESCAPE.border, ESCAPE.last, ESCAPE.lastAlone);
     add("party", ...Object.values(TRIAL.charge), TRIAL.verdict);        // le président du tribunal
     add("narr", CAMP_LINE);
     add("agent", ESCAPE.alarm, GOULAG.order);

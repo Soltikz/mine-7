@@ -184,6 +184,13 @@ export function play(p: Person, name: string, speed = 1): void {
     p.playing = g;
 }
 
+/** Comme placePerson, mais en jouant l'animation demandée (« Wave » pour applaudir, « Interact » pour remettre la médaille…). */
+export function posePerson(p: Person, x: number, y: number, z: number, ry: number, anim: string, speed = 1): void {
+    p.root.setEnabled(true);
+    p.root.position.set(x, y, z);
+    p.root.rotation.y = ry;
+    play(p, anim, speed);
+}
 /** Place un personnage en (x, y, z), tourné vers ry ; « walking » : il marche, sinon il attend. */
 export function placePerson(p: Person, on: boolean, x = 0, y = 0, z = 0, ry = 0, walking = false): void {
     p.root.setEnabled(on);

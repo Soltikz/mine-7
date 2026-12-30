@@ -10,17 +10,31 @@ export const HERO = {
     radio: ["4 octobre 1957.", "Radio Moscou : le premier satellite artificiel tourne autour de la Terre."],
     convoy: "Le minerai de la mine n°7 est là-haut, lui aussi.",
     poster: "Huit Plans sur huit. Le Parti n'oublie pas ses héros.",
-    desk: "Héros du Travail socialiste. Nadia a pleuré de fierté. Micha ne vous lâche plus la main.",
-    deskBitter: "Héros du Travail socialiste. Personne de votre famille n'est venu à la cérémonie.",
+    // la cérémonie à Moscou (narrateur, puis le dignitaire du Parti à la tribune)
+    hall: "Moscou, palais des Syndicats. 7 novembre 1957.",
+    speech: "Pour huit Plans sur huit, le camarade contremaître de la mine numéro 7 est fait Héros du Travail socialiste !",
+    front: "Au premier rang, Nadia, Macha et Micha applaudissent plus fort que tout le monde.",
+    frontBitter: "Au premier rang, trois chaises portent votre nom. Elles sont restées vides.",
+    // le soir, à la maison
+    home: "Le soir, Nadia a mis la nappe des grands jours. Micha ne lâche plus la médaille.",
+    homeBitter: "Le soir, l'appartement est froid. La médaille brille devant une seule assiette.",
+    // dernières lignes tapées sur fond noir
+    last: ["Votre portrait est affiché dans toutes les mines de l'Oural.", "Le Parti n'oublie pas ses héros. Il n'oublie rien."],
+    lastBitter: ["Votre portrait est affiché dans toutes les mines de l'Oural.", "Personne ne vous demande ce que cette étoile vous a coûté."],
 };
 
 /* ---------- fin 2 : l'opposition vous fait passer à l'Ouest (« l'évasion ») ---------- */
 export const ESCAPE = {
     seriozha: "Sérioja : « C'est ce soir, camarade. Le convoi de 23 heures ne sera pas contrôlé. »",
     alarm: "« Arrêtez ce convoi ! »",
-    // texte final sur fond noir, selon que la famille a suivi ou non
-    family: ["À l'aube, la frontière.", "Micha dort sur vos genoux. Nadia ne lâche pas votre main.", "Derrière vous, l'Oural s'efface dans la neige."],
+    // la frontière, de nuit
+    border: "Deux nuits plus tard, la frontière.",
+    guide: "Sérioja : « Quand le projecteur passe, on ne bouge plus. Après la borne, vous êtes libres. »",
+    // après : l'aube de l'autre côté (avec la famille), ou une chambre à Vienne (seul)
+    family: ["De l'autre côté, le jour se lève.", "Micha dort sur vos genoux. Nadia ne lâche pas votre main.", "Derrière vous, l'Oural s'efface dans la neige."],
     alone: ["Vienne, 1958.", "La photo est tout ce qui vous reste.", "Vos lettres reviennent toutes : « Destinataire inconnu »."],
+    last: "Vous ne reverrez jamais la mine numéro 7.",
+    lastAlone: "Chaque soir, vous écrivez quand même.",
 };
 
 /* ---------- fin 3 : le Goulag ---------- */

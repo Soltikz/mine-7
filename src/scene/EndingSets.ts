@@ -15,16 +15,39 @@ import { makeOfficial, makePrisoner, placePerson } from "./People.ts";
 export const TRIAL = new Vector3(80, 0, 0);
 export const CAMP = new Vector3(150, 0, 0);
 
-/** Petite enseigne peinte (texture dessinée au canvas). */
-function painted(name: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void, glow = 0.3): Mesh {
+/** Petite enseigne peinte (texture dessinée au canvas) ; bright : combien elle s'éclaire d'elle-même. */
+export function painted(name: string, w: number, h: number, draw: (c: CanvasRenderingContext2D, W: number, H: number) => void, bright = 0.3): Mesh {
     const W = 512, H = Math.round(512 * h / w);
     const t = new DynamicTexture(name, { width: W, height: H }, scene, true);
     draw(t.getContext() as CanvasRenderingContext2D, W, H);
     t.update();
     const m = mat(name, "#ffffff", { spec: 0 });
-    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(glow, glow, glow);
+    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(bright, bright, bright);
     const p = MeshBuilder.CreatePlane(name, { width: w, height: h }, scene);
     p.material = m;
+    glow.addExcludedMesh(p);                 // (sans halo : le texte resterait illisible)
+    return p;
+}
+
+/** Étoile d'or (la médaille de Héros du Travail socialiste) : un carré transparent où l'on dessine une étoile
+    dorée à cinq branches, avec ses arêtes plus claires ; size : largeur en mètres. Le plan est vu de face côté -z. */
+export function goldStar(name: string, size: number): Mesh {
+    const S = 128, t = new DynamicTexture(name, { width: S, height: S }, scene, true);
+    t.hasAlpha = true;
+    const c = t.getContext() as CanvasRenderingContext2D;
+    c.clearRect(0, 0, S, S);
+    const pt = (i: number, r: number) => { const a = -Math.PI / 2 + i * Math.PI / 5; return [S / 2 + r * Math.cos(a), S / 2 + 6 + r * Math.sin(a)]; };
+    // chaque branche en deux moitiés, l'une claire, l'autre foncée : l'étoile a l'air taillée
+    for (let i = 0; i < 10; i += 2) for (const [j, col] of [[i - 1, "#a87818"], [i + 1, "#f6d266"]] as const) {
+        const a = pt(i, 60), b = pt(j, 24);
+        c.fillStyle = col; c.beginPath(); c.moveTo(S / 2, S / 2 + 6); c.lineTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.closePath(); c.fill();
+    }
+    t.update();
+    const m = mat(name, "#ffffff", { spec: 0.6 });
+    m.diffuseTexture = t; m.emissiveTexture = t; m.emissiveColor = new Color3(0.35, 0.3, 0.2);
+    m.useAlphaFromDiffuseTexture = true; m.backFaceCulling = false;
+    const p = MeshBuilder.CreatePlane(name, { size }, scene);
+    p.material = m; p.isPickable = false;
     return p;
 }
 
@@ -201,8 +224,21 @@ snowPs.minEmitPower = 0.2; snowPs.maxEmitPower = 0.6;
 const prisoners = [0, 1, 2, 3].map(makePrisoner);
 const campGuard = makeOfficial("campGuard", "#4a5238", "#22345e", true);
 
-/* ---------- allumer / éteindre les décors ---------- */
+/* ---------- ambiance (ciel, brouillard, lumière ambiante) ---------- */
 let saved: { clear: Color4; fog: Color3; dens: number; amb: Color3 } | null = null;
+/** Change l'ambiance de la scène pour un décor (ciel, brouillard, lumière ambiante) ; null : on retrouve celle de la mine.
+    (Partagé par tous les décors de fin : camp, cérémonie, frontière, chambre.) */
+export function setMood(m: { clear: [number, number, number]; fog: [number, number, number]; dens: number; amb: [number, number, number] } | null): void {
+    if (m) {
+        saved ??= { clear: scene.clearColor.clone(), fog: scene.fogColor.clone(), dens: scene.fogDensity, amb: scene.ambientColor.clone() };
+        scene.clearColor = new Color4(...m.clear, 1); scene.fogColor = new Color3(...m.fog); scene.fogDensity = m.dens;
+        scene.ambientColor = new Color3(...m.amb);
+    } else if (saved) {
+        scene.clearColor = saved.clear; scene.fogColor = saved.fog; scene.fogDensity = saved.dens; scene.ambientColor = saved.amb; saved = null;
+    }
+}
+
+/* ---------- allumer / éteindre les décors ---------- */
 /** Allume le décor demandé (null : tout éteint, on retrouve l'ambiance de la mine). */
 export function showSet(which: "trial" | "camp" | null): void {
     trial.setEnabled(which === "trial");
@@ -213,13 +249,11 @@ export function showSet(which: "trial" | "camp" | null): void {
     for (const p of [...prisoners, campGuard]) placePerson(p, false);
     if (c) {
         // ciel blanc-gris, brouillard de neige, lumière ambiante froide
-        saved ??= { clear: scene.clearColor.clone(), fog: scene.fogColor.clone(), dens: scene.fogDensity, amb: scene.ambientColor.clone() };
-        scene.clearColor = new Color4(0.55, 0.6, 0.66, 1); scene.fogColor = new Color3(0.55, 0.6, 0.66); scene.fogDensity = 0.028;
-        scene.ambientColor = new Color3(0.5, 0.55, 0.66);
+        setMood({ clear: [0.55, 0.6, 0.66], fog: [0.55, 0.6, 0.66], dens: 0.028, amb: [0.5, 0.55, 0.66] });
         snowPs.start();
     } else {
         snowPs.stop(); snowPs.reset();
-        if (saved) { scene.clearColor = saved.clear; scene.fogColor = saved.fog; scene.fogDensity = saved.dens; scene.ambientColor = saved.amb; saved = null; }
+        setMood(null);
     }
 }
 
