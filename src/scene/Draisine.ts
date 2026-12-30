@@ -30,12 +30,39 @@ for (const x of [-0.55, 0.55]) box("draiHandle", 0.05, 0.05, 0.5, darkIronMat, x
 for (const m of root.getChildMeshes()) m.isPickable = false;
 root.setEnabled(false);
 
+/* La remorque à prisonnier (fin « Goulag ») : un plateau accroché derrière la draisine (côté porte), entouré
+   d'une rambarde de fer, où montent le prisonnier et l'agent qui le garde. */
+/** Distance entre le centre de la draisine et celui de la remorque. */
+export const TRAILER_GAP = 1.85;
+const trailer = new TransformNode("draiTrailer", scene);
+box("trlDeck", 1.5, 0.08, 1.0, woodDarkMat, 0, 0.42, 0, trailer);
+box("trlFrame", 1.4, 0.12, 0.9, darkIronMat, 0, 0.32, 0, trailer);
+box("trlHitch", 0.45, 0.06, 0.08, darkIronMat, -0.95, 0.34, 0, trailer);     // timon vers la draisine
+const tWheels: TransformNode[] = [];
+for (const [x, z] of [[-0.45, -0.42], [0.45, -0.42], [-0.45, 0.42], [0.45, 0.42]]) {
+    const w = cyl("trlWheel", 0.3, 0.07, darkIronMat, x, 0.2, z, trailer, 10);
+    w.rotation.x = Math.PI / 2;
+    tWheels.push(w);
+}
+// rambarde : montants aux coins et au milieu, deux lisses ; côté couloir (z < 0) ouvert au milieu pour monter
+for (const [x, z] of [[-0.72, -0.48], [0.72, -0.48], [-0.72, 0.48], [0.72, 0.48], [0, 0.48]]) cyl("trlPost", 0.04, 0.9, ironMat, x, 0.9, z, trailer, 6);
+box("trlRail", 1.46, 0.04, 0.04, ironMat, 0, 1.32, 0.48, trailer);
+box("trlRail", 1.46, 0.04, 0.04, ironMat, 0, 0.92, 0.48, trailer);
+for (const x of [-0.72, 0.72]) { box("trlRail", 0.04, 0.04, 0.96, ironMat, x, 1.32, 0, trailer); box("trlRail", 0.04, 0.04, 0.96, ironMat, x, 0.92, 0, trailer); }
+for (const x of [-0.48, 0.48]) box("trlRail", 0.5, 0.04, 0.04, ironMat, x, 1.32, -0.48, trailer);
+for (const m of trailer.getChildMeshes()) m.isPickable = false;
+trailer.setEnabled(false);
+
 let lastX = DRAISINE_OUT;
 let pump = 0;                // phase du balancier
 /** Place la draisine à l'abscisse x (sur la voie), ou la cache (on = false). Les roues tournent et le balancier pompe en roulant. */
-export function placeDraisine(on: boolean, x = DRAISINE_OUT): void {
+export function placeDraisine(on: boolean, x = DRAISINE_OUT, withTrailer = false): void {
     root.setEnabled(on && x < X_DARK + 0.9);       // cachée derrière le rideau noir de la sortie
+    const tx = x + TRAILER_GAP;
+    trailer.setEnabled(on && withTrailer && tx < X_DARK + 0.9);
     if (!on) return;
+    trailer.position.set(tx, 0, trackZ(tx));
+    for (const w of tWheels) w.rotation.y += (x - lastX) / 0.15;
     const moved = x - lastX;
     lastX = x;
     root.position.set(x, 0, trackZ(x));

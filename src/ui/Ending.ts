@@ -15,6 +15,9 @@ import * as snd from "./IntroSound.ts";
 import { CAMP_LINE, ESCAPE, GOULAG, HERO, REASONS, RESTART, SKIP, TITLES, TRIAL as TRIAL_TXT } from "./EndingTexts.ts";
 import { CAMP, columnAt, showSet, TRIAL, updateCamp, updateTrial } from "../scene/EndingSets.ts";
 import { speak, stopVoice } from "./Voice.ts";
+import { DECK_Y, DRAISINE_OUT, DRAISINE_STOP, placeDraisine, TRAILER_GAP } from "../scene/Draisine.ts";
+import { guardP, inspectorP, placePerson } from "../scene/People.ts";
+import { floorHeight } from "../scene/Cave.ts";
 
 /* Cinématiques de fin (25 à 30 s chacune), sur le même principe que l'intro (Intro.ts) :
    la caméra suit une suite de plans filmés dans la vraie mine, pendant que des calques HTML affichent les textes
@@ -124,37 +127,47 @@ const deskShot = (k: number): Cam => {
 const HIDE = { x: -5.4, z: -2.45 };
 /** Où se tient le mineur dans la fin « Goulag » (devant le bureau, face à la porte). */
 const M = { x: 0.1, z: -1.5 };
-/** Trajets des deux agents du Comité : de la porte jusque devant le mineur (WALK secondes). */
-/* Trajets des agents : ils entrent par la porte, longent le quai (z ≈ 0,8, devant le levier) puis tournent vers
-   le mineur ; « mid » est le coin du trajet, pour qu'ils ne traversent pas le levier. */
-/* (ils partent de dehors, derrière la grille, qui se lève dès le début : avant, ils apparaissaient dans les barreaux) */
-const INSP = { from: v(6.6, 0, 0.8), mid: v(1.35, 0, 0.8), to: v(1.65, 0, -1.6) };
-const GUARD = { from: v(7.4, 0, 1.3), mid: v(1.45, 0, 1.1), to: v(1.4, 0, -0.55) };
-/** Ils se mettent en marche quand la grille est à moitié levée (IN secondes). */
-const IN = 0.9;
-/** Position sur un trajet en deux morceaux (from → mid → to), k de 0 à 1, à vitesse régulière. */
-function along(p: { from: Vector3; mid: Vector3; to: Vector3 }, k: number): Vector3 {
-    const a = Vector3.Distance(p.from, p.mid), b = Vector3.Distance(p.mid, p.to), d = k * (a + b);
-    return d < a ? lerp(p.from, p.mid, d / a) : lerp(p.mid, p.to, (d - a) / b);
+/* Arrestation en draisine (fin « Goulag ») :
+   0,6 → 4,6 s  la draisine entre par la grille ; l'inspecteur pompe le balancier, l'agent est sur la remorque ;
+   4,6 → 5,3 s  ils descendent côté couloir ;  5,3 → 7 s  ils viennent se planter devant le mineur ;
+   9 → 11,2 s   ils l'emmènent jusqu'à la remorque ;  11,2 → 11,8 s  tout le monde monte ;
+   12 → 15,2 s  la draisine repart par la grille (le noir tombe à 14,6 s). */
+const D_IN0 = 0.6, D_IN1 = 4.6, OFF1 = 5.3, AT = 7.0;
+const ESC0 = 9.0, BOARD = 11.2, ON = 11.8, D_OUT0 = 12.0, D_OUT1 = 15.2;
+/** Où ils se tiennent face au mineur. */
+const INSP_TO = v(1.65, 0, -1.6), GUARD_TO = v(1.4, 0, -0.55);
+/** Abscisse de la draisine à l'instant t (départ et arrivée en douceur). */
+function draiX(t: number): number {
+    const ease = (k: number) => { k = Math.min(1, Math.max(0, k)); return k * k * (3 - 2 * k); };
+    if (t < D_OUT0) return DRAISINE_OUT + (DRAISINE_STOP - DRAISINE_OUT) * ease((t - D_IN0) / (D_IN1 - D_IN0));
+    return DRAISINE_STOP + (DRAISINE_OUT - DRAISINE_STOP) * ease((t - D_OUT0) / (D_OUT1 - D_OUT0));
 }
-const WALK = 5.6;
-/* Arrestation : les agents emmènent le mineur comme un prisonnier, l'inspecteur devant, le second agent à son côté,
-   le long de ce trajet (du bureau jusqu'à la porte de la mine), entre ESC0 et ESC1 secondes. */
-// (le trajet continue dehors, après la grille : sinon l'inspecteur, qui marche devant, s'arrêtait sur le seuil)
-const ESC = [v(M.x, 0, M.z), v(1.0, 0, 0.8), v(4.4, 0, 0.9), v(9.0, 0, 0.9)];
-const ESC0 = 9.0, ESC1 = 14.6, ESC_SPEED = 1.0;      // marche lente : 5,6 m en 5,6 s
-/** Point du trajet d'arrestation à la distance s (avant le départ, s < 0 : on reste au point de départ). */
-function escAt(s: number): Vector3 {
-    let d = Math.max(0, s);
-    for (let i = 0; i < ESC.length - 1; i++) {
-        const seg = Vector3.Distance(ESC[i], ESC[i + 1]);
-        if (d <= seg || i === ESC.length - 2) return lerp(ESC[i], ESC[i + 1], Math.min(1, d / seg));
-        d -= seg;
-    }
-    return ESC[ESC.length - 1];
+/** Places à bord (dx : abscisse de la draisine) : l'inspecteur au balancier, le prisonnier et l'agent sur la remorque. */
+const seat = { insp: -0.45, pris: TRAILER_GAP - 0.35, guard: TRAILER_GAP + 0.4 };
+const onBoard = (dx: number, off: number) => v(dx + off, DECK_Y, trackZ(dx + off));
+/** Là où chacun pose le pied, à côté de sa place (côté couloir, loin du levier). */
+const beside = (off: number) => v(DRAISINE_STOP + off, 0, 0.35);
+/** Position de a vers b, de t0 à t1 (avant t0 : a, après t1 : b). */
+function move(a: Vector3, b: Vector3, t: number, t0: number, t1: number): Vector3 {
+    return lerp(a, b, Math.min(1, Math.max(0, (t - t0) / (t1 - t0))));
 }
-/** Direction de marche (au sol) au point s du trajet. */
-function escDir(s: number): Vector3 { const a = escAt(s), b = escAt(s + 0.1); return b.subtract(a).normalize(); }
+/** Hauteur pendant qu'on monte (ou descend) : du sol au plateau. */
+const floorY = (p: Vector3) => p.y > 0 ? p.y : floorHeight(p.x, p.z);
+/** Le prisonnier à l'instant t : devant le bureau, puis marche vers la remorque, monte, et s'en va avec elle. */
+function prisonerAt(t: number): Vector3 {
+    if (t < BOARD) return move(v(M.x, 0, M.z), beside(seat.pris), t, ESC0, BOARD);
+    if (t < ON) return move(beside(seat.pris), onBoard(DRAISINE_STOP, seat.pris), t, BOARD, ON);
+    return onBoard(draiX(t), seat.pris);
+}
+/** Un agent (inspecteur ou garde) : à bord à l'arrivée, descend, se plante devant le mineur, l'escorte, remonte. */
+function agentAt(t: number, off: number, to: Vector3, escortTo: Vector3): Vector3 {
+    if (t < D_IN1) return onBoard(draiX(t), off);
+    if (t < OFF1) return move(onBoard(DRAISINE_STOP, off), beside(off), t, D_IN1, OFF1);
+    if (t < ESC0) return move(beside(off), to, t, OFF1, AT);
+    if (t < BOARD) return move(to, escortTo, t, ESC0, BOARD);
+    if (t < ON) return move(escortTo, onBoard(DRAISINE_STOP, off), t, BOARD, ON);
+    return onBoard(draiX(t), off);
+}
 
 /* ---------- les trois fins ---------- */
 function buildHero(bitter: boolean): void {
@@ -284,9 +297,12 @@ function buildGoulag(): void {
     // après le noir, il n'est plus là (on le pose loin, hors champ)
     miner = () => {
         if (time < ESC0) cineStand(M.x, M.z, 1.5, -1.2);
-        else if (time < ESC1 + 0.4) {
-            const s = (time - ESC0) * ESC_SPEED, p = escAt(s), d = escDir(s);
-            cineStand(p.x, p.z, p.x + d.x, p.z + d.z, true);       // il marche, tête basse, sans résister
+        else if (time < D_OUT1 + 0.2) {
+            // il marche jusqu'à la remorque, tête basse, sans résister, monte, et part debout face à la grille
+            const p = prisonerAt(time), q = prisonerAt(time + 0.1);
+            const walking = time < ON;
+            const ry = walking ? Math.atan2(q.x - p.x, q.z - p.z) : Math.PI / 2;
+            cinePose(p.x, floorY(p), p.z, ry, walking && q.subtract(p).length() > 0.001);
         } else if (time < TS) cineStand(-14, 3.6, -10, 3.6);
         // au tribunal : debout dans le box, face aux juges
         else if (time < CS) cinePose(TRIAL.x, 0, TRIAL.z - 1.6, 0);
@@ -303,39 +319,29 @@ function buildGoulag(): void {
             return;
         }
         if (t >= CS) { placeInspector(false); placeGuard(false); updateCamp(t - CS, CLOSE); return; }
-        if (t >= ESC1 + 0.4) { placeInspector(false); placeGuard(false); return; }
-        if (t >= ESC0) {
-            // l'escorte : l'inspecteur ouvre la marche 1,2 m devant, l'agent marche juste à côté du prisonnier ;
-            // pendant la première seconde, chacun rejoint sa place depuis l'endroit où il attendait
-            const s = (t - ESC0) * ESC_SPEED, d = escDir(s), side = v(d.z, 0, -d.x);
-            const k = Math.min(1, (t - ESC0) / 1.0);
-            // (l'agent marche un demi-pas derrière et sur le côté : avant, il était collé au prisonnier)
-            const pi = lerp(INSP.to, escAt(s + 1.3), k), pg = lerp(GUARD.to, escAt(s - 0.7).add(side.scale(0.6)), k);
-            const ry = Math.atan2(d.x, d.z);
-            placeInspector(true, pi.x, pi.z, ry, t);
-            placeGuard(true, pg.x, pg.z, ry, t + 0.3);
-            return;
+        if (t >= D_OUT1 + 0.2) { placeInspector(false); placeGuard(false); placeDraisine(false); return; }
+        // la draisine et sa remorque
+        placeDraisine(true, draiX(t), true);
+        // les deux agents : ils regardent où ils vont ; à bord, vers l'avant ; arrêtés, vers le mineur
+        const pr = prisonerAt(t);
+        for (const [p, off, to, esc] of [[inspectorP, seat.insp, INSP_TO, beside(seat.insp)], [guardP, seat.guard, GUARD_TO, beside(seat.guard).add(v(0.2, 0, -0.5))]] as const) {
+            const a = agentAt(t, off, to, esc), b = agentAt(t + 0.1, off, to, esc);
+            const moving = b.subtract(a).length() > 0.001, aboard = a.y > 0 && (t < D_IN1 || t >= ON);
+            const ry = aboard ? (t < D_IN1 ? -Math.PI / 2 : Math.PI / 2)
+                : moving ? Math.atan2(b.x - a.x, b.z - a.z) : Math.atan2(pr.x - a.x, pr.z - a.z);
+            placePerson(p, true, a.x, floorY(a), a.z, ry, moving && !aboard);
         }
-        const ki = Math.min(1, Math.max(0, (t - IN) / WALK)), kg = Math.min(1, Math.max(0, (t - IN - 0.3) / (WALK + 0.4)));
-        const pi = along(INSP, ki), pg = along(GUARD, kg);
-        // en marche : ils regardent où ils vont (un peu plus loin sur le trajet) ; arrêtés : ils regardent le mineur
-        const face = (p: Vector3, k: number, path: { from: Vector3; mid: Vector3; to: Vector3 }) => {
-            if (k >= 1) return Math.atan2(M.x - p.x, M.z - p.z);
-            const q = along(path, Math.min(1, k + 0.05));
-            return Math.atan2(q.x - p.x, q.z - p.z);
-        };
-        placeInspector(true, pi.x, pi.z, face(pi, ki, INSP), ki > 0 && ki < 1 ? t : 0);
-        placeGuard(true, pg.x, pg.z, face(pg, kg, GUARD), kg > 0 && kg < 1 ? t + 0.3 : 0);
     };
     shots = [
         // plan large : la lampe rouge clignote, les deux hommes entrent
-        { start: 0, dur: 7, fadeIn: true, pose: (k) => ({ pos: lerp(v(-2.8, 2.6, 2.0), v(-2.0, 2.3, 1.3), k), tgt: v(1.2, 1.3, -1.0) }) },
+        // (on regarde d'abord la draisine qui entre, puis le mineur quand ils descendent)
+        { start: 0, dur: 7, fadeIn: true, pose: (k) => ({ pos: lerp(v(-2.8, 2.6, 2.0), v(-2.0, 2.3, 1.3), k), tgt: lerp(v(2.6, 1.1, 0.9), v(1.2, 1.3, -1.0), Math.min(1, Math.max(0, (k * 7 - 4.4) / 2.2))) }) },
         // face à face, par-dessus l'épaule du mineur
         { start: 7, dur: 2, pose: (k) => ({ pos: lerp(v(M.x - 1.5, 2.05, M.z - 0.55), v(M.x - 1.15, 1.95, M.z - 0.45), k), tgt: v(1.75, 1.8, -1.2) }) },
-        // l'arrestation : on suit le prisonnier, sans pioche ni sac, emmené vers la porte entre les deux agents
-        { start: 9, dur: 3, pose: (k) => { const p = escAt(k * 3 * ESC_SPEED); return { pos: v(-1.4, 2.2, 3.0), tgt: v(p.x, 1.2, p.z) }; } },
-        // puis vu depuis la porte : ils arrivent vers nous, et sortent
-        { start: 12, dur: 2.6, pose: (k) => { const p = escAt((3 + k * 2.6) * ESC_SPEED); return { pos: v(5.2, 2.0, 2.4), tgt: v(p.x, 1.3, p.z) }; } },
+        // l'arrestation : on suit le prisonnier, sans pioche ni sac, emmené jusqu'à la remorque entre les deux agents
+        { start: 9, dur: 3, pose: (_k, u) => { const p = prisonerAt(9 + u); return { pos: v(-1.4, 2.2, 3.0), tgt: v(p.x, 1.2, p.z) }; } },
+        // puis la draisine repart par la grille, le prisonnier debout sur la remorque
+        { start: 12, dur: 3.4, pose: (k, u) => { const p = prisonerAt(12 + u); return { pos: lerp(v(-0.4, 1.9, 3.3), v(0.4, 1.9, 3.2), k), tgt: v(p.x, 1.3, p.z) }; } },
         // le bureau : le cadre tombe et se brise
         { start: 15.4, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
         // LE PROCÈS : la salle vue de derrière le box, puis le président qui lit, puis l'accusé vu de l'estrade
@@ -355,8 +361,10 @@ function buildGoulag(): void {
         { at: 1.0, run: () => say(GOULAG.alarm) },
         { at: 6.2, run: () => say("") },
         { at: 8.0, run: () => say(GOULAG.order) },
-        { at: 9.0, run: () => cineGear(false) },                   // on lui a pris sa pioche et son sac
-        { at: 14.6, run: () => { say(""); toBlack(true, 0.6); setAlert(false); holdDoor(false); } },
+        { at: 9.0, run: () => cineGear(false) },
+        { at: 10.6, run: () => say("") },                           // (le sous-titre « suivez-nous » ne reste pas pendant le départ)                   // on lui a pris sa pioche et son sac
+        { at: 14.6, run: () => { say(""); toBlack(true, 0.6); setAlert(false); } },
+        { at: D_OUT1 + 0.1, run: () => holdDoor(false) },
         { at: 15.2, run: () => snd.doorSlam() },
         { at: 16.6, run: () => { fall = 0; snd.creak(); } },
         { at: 20.8, run: () => toBlack(true, 0.5) },
@@ -400,7 +408,7 @@ bus.on("ENDING", (e) => {
     camera.lowerRadiusLimit = 0.1; camera.upperRadiusLimit = 200;
     // la mine est remise en ordre pour le tournage : convoi à quai, pas d'inspecteur, pas d'alarme
     cineDock(); updateCart(0);
-    placeInspector(false); placeGuard(false); setAlarm(false); setFlag(false);
+    placeInspector(false); placeGuard(false); placeDraisine(false); setAlarm(false); setFlag(false);
     if (id === "hero" || id === "hero_bitter") buildHero(id === "hero_bitter");
     else if (id === "escape" || id === "escape_alone") buildEscape(id === "escape_alone");
     else buildGoulag();
@@ -432,7 +440,7 @@ restartBtn.addEventListener("click", () => {
     phase = "off";
     root.hidden = true;
     show(title, false);
-    medal.setEnabled(false); setFlag(false); placeGuard(false); placeInspector(false);
+    medal.setEnabled(false); setFlag(false); placeGuard(false); placeInspector(false); placeDraisine(false);
     setPhotoOverride(null); setAlarm(false); setAlert(false);
     photoFrame.rotation.x = -0.18; photoFrame.setEnabled(true);
     for (const f of [seriozha, nadia, macha, micha]) placeFigure(f, false);
@@ -451,6 +459,8 @@ window.addEventListener("keydown", (e) => {
 });
 
 /** Appelé à chaque image par main.ts tant qu'une fin est en cours (le jeu, lui, est arrêté). */
+/** Outil de test (console) : ralentir la cinématique (speed 0.2) pour regarder un moment précis, et lire l'horloge. */
+export const endingTest = { speed: 1, time: (): number => time };
 export function updateEnding(dt: number, t: number): void {
     // le convoi roule ; une fois passé dans le noir derrière la porte, il ne revient pas (on l'arrête là)
     if (cartRun && cartState() === "OFFSCREEN_UNLOADING") cartRun = false;
@@ -463,7 +473,7 @@ export function updateEnding(dt: number, t: number): void {
     setPower(power);
     updateLights(t, dt);
     if (phase !== "play") return;
-    time += dt;
+    time += dt * endingTest.speed;
     for (const c of cues) if (!c.done && time >= c.at) { c.done = true; c.run(); }
     // plan en cours ; changement de plan : coupure au noir, ou sortie du noir en fondu
     const i = shots.findIndex(s => time >= s.start && time < s.start + s.dur);
