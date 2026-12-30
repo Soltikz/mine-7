@@ -1,5 +1,5 @@
 import { INTRO_TEXTS } from "../ui/IntroTexts.ts";
-import { ESCAPE, GOULAG, HERO } from "../ui/EndingTexts.ts";
+import { CAMP_LINE, ESCAPE, GOULAG, HERO, TRIAL } from "../ui/EndingTexts.ts";
 import letters from "./letters.json";
 import { DEPART, NET_TEXTS, WARN } from "./LetterTexts.ts";
 import { THOUGHTS } from "./Thoughts.ts";
@@ -55,6 +55,8 @@ export function allLines(): { who: Who; text: string }[] {
     // fins
     add("narr", ...HERO.radio, HERO.convoy, HERO.poster, HERO.desk, HERO.deskBitter);
     add("seriozha", ESCAPE.seriozha);
+    add("party", ...Object.values(TRIAL.charge), TRIAL.verdict);        // le président du tribunal
+    add("narr", CAMP_LINE);
     add("agent", ESCAPE.alarm, GOULAG.order);
     add("narr", ...ESCAPE.family, ...ESCAPE.alone, GOULAG.alarm, GOULAG.last, ...Object.values(GOULAG.why).flat());
     // pensées du contremaître

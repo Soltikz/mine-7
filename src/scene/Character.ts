@@ -644,6 +644,15 @@ export function cineStand(x: number, z: number, lookX: number, lookZ: number, wa
     shadowBlob.position.set(x, root.position.y + 0.03, z);
     play(walking ? "Run" : "Idle", walking ? 0.55 : 1);
 }
+/** Cinématique hors de la mine (procès, camp) : le mineur posé à une hauteur donnée, sans tenir compte du sol de la mine. */
+export function cinePose(x: number, y: number, z: number, ry: number, walking = false): void {
+    if (!cineHome) { cineHome = root.position.clone(); cineYaw = root.rotation.y; }
+    seated = false; swing = null; blendW = 0;
+    root.position.set(x, y, z);
+    root.rotation.y = yaw = ry;
+    shadowBlob.position.set(x, y + 0.03, z);
+    play(walking ? "Walk" : "Idle_Neutral", walking ? 0.8 : 1);
+}
 /** Renvoie true à l'image où la pioche frappe la roche (pour le son et les éclats). */
 export function cineMine(dt: number, at: { x: number; z: number; lookX: number; lookZ: number }): boolean {
     if (!cineHome) { cineHome = root.position.clone(); cineYaw = root.rotation.y; }

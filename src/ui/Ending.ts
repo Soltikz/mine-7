@@ -4,7 +4,7 @@ import { resetGame, state, type EndingId } from "../core/GameState.ts";
 import { camera } from "../scene/MineScene.ts";
 import { RAIL_Z, trackZ, X_DOOR } from "../scene/EnvironmentBuilder.ts";
 import { cartState, cartX, cineDepart, cineDock, holdDoor, seatPose, updateCart } from "../scene/CartController.ts";
-import { cineGear, cineSit, cineStand } from "../scene/Character.ts";
+import { cineGear, cinePose, cineSit, cineStand } from "../scene/Character.ts";
 import { frame as photoFrame, medal, setAlarm, setPhotoOverride, updateStatusProps } from "../scene/StatusProps.ts";
 import { macha, micha, nadia, placeFigure, placeGuard, placeInspector, posterPoint, seriozha, setFlag, setTarp, updateStoryProps, type Figure } from "../scene/StoryProps.ts";
 import { setAlert, setPower, updateLights } from "../scene/LightingFX.ts";
@@ -12,7 +12,8 @@ import { updateModels } from "../scene/Models.ts";
 import { closeModal } from "./LetterModal.ts";
 import { closeBook } from "./UpgradeModal.ts";
 import * as snd from "./IntroSound.ts";
-import { ESCAPE, GOULAG, HERO, REASONS, RESTART, SKIP, TITLES } from "./EndingTexts.ts";
+import { CAMP_LINE, ESCAPE, GOULAG, HERO, REASONS, RESTART, SKIP, TITLES, TRIAL as TRIAL_TXT } from "./EndingTexts.ts";
+import { CAMP, columnAt, showSet, TRIAL, updateCamp, updateTrial } from "../scene/EndingSets.ts";
 import { speak, stopVoice } from "./Voice.ts";
 
 /* Cinématiques de fin (25 à 30 s chacune), sur le même principe que l'intro (Intro.ts) :
@@ -23,7 +24,9 @@ import { speak, stopVoice } from "./Voice.ts";
    1. le Parti vous adore (hero / hero_bitter) : Spoutnik à la radio, le convoi pavoisé, l'affiche 8 sur 8, la médaille ;
    2. l'opposition (escape / escape_alone) : de nuit, Sérioja sort de la planque (suivi de la famille, ou le mineur emporte
       seulement la photo) ; l'alarme sonne, le convoi file vers la porte et l'inspecteur arrive trop tard ;
-   3. le Goulag (5 variantes) : alarme, deux hommes du Comité, la porte qui claque, la photo qui tombe et se brise.
+   3. le Goulag (5 variantes) : alarme, deux hommes du Comité, la porte qui claque, la photo qui tombe et se brise,
+      puis le procès (accusation selon la variante, verdict, coup de marteau) et l'arrivée au camp dans la neige
+      (décors de scene/EndingSets.ts, construits loin de la mine).
    À la fin : le titre, un résumé de la partie et « Recommencer ». Échap ou « Passer » mènent directement au titre. */
 
 type Cam = { pos: Vector3; tgt: Vector3 };
@@ -86,7 +89,8 @@ function say(text: string): void {
     if (text) caption.textContent = text;
     show(caption, !!text);
     // lecture à voix haute : Sérioja, un agent du Comité (ordres criés), ou le narrateur
-    if (text) speak(text === ESCAPE.seriozha ? "seriozha" : text === ESCAPE.alarm || text === GOULAG.order ? "agent" : "narr", text);
+    const judge = text === TRIAL_TXT.verdict || Object.values(TRIAL_TXT.charge).includes(text);
+    if (text) speak(text === ESCAPE.seriozha ? "seriozha" : text === ESCAPE.alarm || text === GOULAG.order ? "agent" : judge ? "party" : "narr", text);
 }
 /** Texte tapé à la machine (une lettre toutes les 45 ms, avec le bruit de frappe). */
 function typeLine(text: string): void {
@@ -267,8 +271,10 @@ function buildEscape(alone: boolean): void {
     ];
 }
 
+/* Fin « Goulag » : temps de début du procès (TS) et de l'arrivée au camp (CS). */
+const TS = 21.4, CS = 32.6, CLOSE = 10.5;
 function buildGoulag(): void {
-    end = 33.2;
+    end = CS + 26;
     const why = GOULAG.why[id] ?? GOULAG.why.goulag;
     // le mineur attend devant le bureau, puis il est emmené vers la porte, encadré par les deux agents ;
     // après le noir, il n'est plus là (on le pose loin, hors champ)
@@ -277,10 +283,22 @@ function buildGoulag(): void {
         else if (time < ESC1 + 0.4) {
             const s = (time - ESC0) * ESC_SPEED, p = escAt(s), d = escDir(s);
             cineStand(p.x, p.z, p.x + d.x, p.z + d.z, true);       // il marche, tête basse, sans résister
-        } else cineStand(-14, 3.6, -10, 3.6);
+        } else if (time < TS) cineStand(-14, 3.6, -10, 3.6);
+        // au tribunal : debout dans le box, face aux juges
+        else if (time < CS) cinePose(TRIAL.x, 0, TRIAL.z - 1.6, 0);
+        // au camp : en tête de la colonne de détenus
+        else { const u = time - CS, a = columnAt(0, u), b = columnAt(0, u + 0.1); cinePose(a.x, 0, a.z, 0, b.z > a.z + 0.001); }
     };
     // les deux agents entrent par la porte et viennent se planter devant le mineur
     actors = (t) => {
+        // au tribunal : l'agent garde le box, l'inspecteur requiert depuis sa table ; les juges sont derrière la leur
+        if (t >= TS && t < CS) {
+            placeGuard(true, TRIAL.x - 1.3, TRIAL.z - 1.9, 0, 0);
+            placeInspector(true, TRIAL.x + 3.2, TRIAL.z + 0.0, -Math.PI / 2, 0);
+            updateTrial();
+            return;
+        }
+        if (t >= CS) { placeInspector(false); placeGuard(false); updateCamp(t - CS, CLOSE); return; }
         if (t >= ESC1 + 0.4) { placeInspector(false); placeGuard(false); return; }
         if (t >= ESC0) {
             // l'escorte : l'inspecteur ouvre la marche 1,2 m devant, l'agent marche juste à côté du prisonnier ;
@@ -316,7 +334,16 @@ function buildGoulag(): void {
         { start: 12, dur: 2.6, pose: (k) => { const p = escAt((3 + k * 2.6) * ESC_SPEED); return { pos: v(5.2, 2.0, 2.4), tgt: v(p.x, 1.3, p.z) }; } },
         // le bureau : le cadre tombe et se brise
         { start: 15.4, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
-        { start: 21.0, dur: 12.2, hold: true, pose: () => deskShot(0) },
+        // LE PROCÈS : la salle vue de derrière le box, puis le président qui lit, puis l'accusé vu de l'estrade
+        { start: TS, dur: 4.2, fadeIn: true, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.6, 2.7, -4.2), v(0.4, 2.3, -3.3), k)), tgt: TRIAL.add(v(0, 1.6, 2.6)) }) },
+        { start: TS + 4.2, dur: 4.0, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.7, 1.95, 0.6), v(0.5, 1.95, 0.9), k)), tgt: TRIAL.add(v(0, 2.0, 3.0)) }) },
+        { start: TS + 8.2, dur: CS - TS - 8.2, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.9, 2.5, 3.7), v(0.7, 2.4, 3.4), k)), tgt: TRIAL.add(v(0, 1.3, -1.6)) }) },
+        // LE CAMP : plan large du portail dans la neige, puis derrière la colonne, puis du mirador quand le portail se ferme
+        { start: CS, dur: 5, fadeIn: true, pose: (k) => ({ pos: CAMP.add(lerp(v(-7, 2.8, -15), v(-5.5, 2.5, -12.5), k)), tgt: CAMP.add(v(0, 1.8, -3)) }) },
+        // à côté de la colonne, vers le portail (la caméra s'arrête avant le portail : sinon elle bute dans le poteau)
+        { start: CS + 5, dur: 4.5, pose: (k, u) => { const p = columnAt(0, Math.min(4, 5 + u)); return { pos: p.add(v(-3.2, 2.0 - 0.3 * k, -2.5)), tgt: CAMP.add(v(0, 3.4, 0)) }; } },
+        { start: CS + 9.5, dur: 4.5, pose: (k) => ({ pos: CAMP.add(lerp(v(3.9, 8.0, 3.6), v(3.6, 8.3, 4.0), k)), tgt: CAMP.add(v(0, 0.6, 1.8)) }) },   // à côté du mirador, en plongée
+        { start: CS + 14, dur: end - CS - 14, hold: true, pose: () => ({ pos: CAMP.add(v(3.6, 8.3, 4.0)), tgt: CAMP.add(v(0, 0.6, 1.8)) }) },
     ];
     cues = [
         { at: 0, run: () => { setAlarm(true); setAlert(true); } },
@@ -330,9 +357,21 @@ function buildGoulag(): void {
         { at: 15.2, run: () => snd.doorSlam() },
         { at: 16.6, run: () => { fall = 0; snd.creak(); } },
         { at: 20.8, run: () => toBlack(true, 0.5) },
-        { at: 21.6, run: () => typeLine(why[0]) },
-        { at: 24.6, run: () => typeLine(why[1]) },
-        { at: 28.6, run: () => { typeLine(GOULAG.last); snd.chord(4.5); } },
+        // le procès
+        { at: TS - 0.2, run: () => { showSet("trial"); setAlarm(false); } },
+        { at: TS + 0.8, run: () => say(TRIAL_TXT.charge[id] ?? TRIAL_TXT.charge.goulag) },
+        { at: TS + 4.6, run: () => say(TRIAL_TXT.verdict) },
+        { at: TS + 9.4, run: () => { say(""); snd.stamp(); } },             // le coup de marteau
+        { at: CS - 0.6, run: () => toBlack(true, 0.5) },
+        // le camp
+        { at: CS - 0.1, run: () => { showSet("camp"); snd.windStart(0.3); } },
+        { at: CS + 5.4, run: () => say(CAMP_LINE) },
+        { at: CS + CLOSE + 0.2, run: () => { say(""); snd.creak(); } },
+        { at: CS + CLOSE + 2.2, run: () => snd.doorSlam() },
+        { at: CS + 13.8, run: () => { toBlack(true, 0.8); snd.windStop(2); } },
+        { at: CS + 14.7, run: () => { showSet(null); typeLine(why[0]); } },
+        { at: CS + 17.7, run: () => typeLine(why[1]) },
+        { at: CS + 21.4, run: () => { typeLine(GOULAG.last); snd.chord(4.5); } },
     ];
 }
 
@@ -367,6 +406,7 @@ bus.on("ENDING", (e) => {
 /** Écran final : titre de la fin, résumé de la partie et « Recommencer ». */
 function showTitle(): void {
     phase = "title";
+    showSet(null);                                  // (on quitte le tribunal ou le camp, si on a passé la cinématique)
     skipBtn.hidden = true;
     say(""); show(letter, false); clearType();
     toBlack(true, 1.2);

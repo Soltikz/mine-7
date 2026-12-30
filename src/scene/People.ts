@@ -144,6 +144,17 @@ export const michaP = person("michaP", { url: minerUrl, height: 1.02, hat: "cap"
 
 /** Ouvrier de la brigade de choc (scene/Brigade.ts) : le modèle du mineur, en bleu de travail et casquette,
     avec une couleur de veste un peu différente pour chacun. */
+/** Personnage officiel pour la fin « Goulag » (juges du tribunal, gardes du camp) : le modèle de l'officier,
+    avec la couleur de vareuse et la casquette choisies. */
+export function makeOfficial(name: string, suit: string, hatColor = "#1f3a7a"): Person {
+    return person(name, { url: officerUrl, height: 1.84, hat: "kgb", hatColor,
+        colors: { Suit: suit, Tie: "#2a2a2a", White: "#cfcabd", Black: "#151311" } });
+}
+/** Détenu du camp (fin « Goulag ») : le modèle du mineur, en vêtements gris et casquette sombre. */
+export function makePrisoner(i: number): Person {
+    return person("prisonerP" + i, { url: minerUrl, height: 1.72 + (i % 3) * 0.04, hat: "cap", hatColor: "#2a2826",
+        colors: { Worker_Vest: "#4a4a48", Worker_Yellow: "#3a3936", Brown: "#33302c" } });
+}
 const WORKER_VESTS = ["#4a5a6a", "#5a4a3a", "#3e5a44"];
 export function makeWorker(i: number): Person {
     return person("workerP" + i, { url: minerUrl, height: 1.74 + (i % 2) * 0.06, hat: "cap", hatColor: "#2a2622",

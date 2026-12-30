@@ -38,6 +38,20 @@ export const GOULAG = {
     last: "Kolyma, hiver 1958.",
 };
 
+/** Le procès (fin « Goulag ») : l'accusation lue par le président du tribunal (selon la raison de l'arrestation), puis le verdict. */
+export const TRIAL = {
+    charge: {
+        goulag: "Article 58. L'accusé a désobéi au Parti et aidé les ennemis du peuple.",
+        goulag_plan: "Article 58, alinéa 7. L'accusé a saboté le Plan socialiste de la mine numéro 7.",
+        goulag_family: "Article 58, alinéa 10. Propagande antisoviétique. Dénoncé par son propre fils.",
+        goulag_mourning: "Article 58, alinéa 14. Sabotage. L'accusé a laissé mourir sa famille plutôt que de servir le Parti.",
+        goulag_caught: "Article 58, alinéa 12. L'accusé cachait un ennemi du peuple dans sa mine.",
+    } as Record<string, string>,
+    verdict: "Le tribunal du peuple vous condamne à dix ans de camp de travail. Le verdict est sans appel.",
+};
+/** L'arrivée au camp : ce que dit le portail. */
+export const CAMP_LINE = "Sur le portail, en lettres rouges : « Le travail est une affaire d'honneur. »";
+
 /** Titre de l'écran final, pour chaque fin. */
 export const TITLES: Record<EndingId, string> = {
     hero: "Héros du Travail socialiste",
