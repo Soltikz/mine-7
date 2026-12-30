@@ -37,6 +37,10 @@
     "radio": {
       "id": "73174fdddaed4b8e882eaaf3bb8eb023",
       "name": "Foot (speaker)"
+    },
+    "foreign": {
+      "id": "d704cf8f1216490cbfbed89955f0e938",
+      "name": "Arnold (la station étrangère)"
     }
   }
 }

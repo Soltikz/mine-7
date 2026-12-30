@@ -22,6 +22,8 @@ export function startAudio(): void {
 }
 
 /** Volume général des sons (0 à 1), réglé dans le menu pause. */
+/** Le contexte audio et le volume général, pour les modules qui fabriquent leurs propres sons (ui/RadioMusic.ts). */
+export const audioOut = (): { ctx: AudioContext; master: GainNode } | null => (ctx && master ? { ctx, master } : null);
 export function setSoundVolume(v: number): void { soundVol = v; if (master) master.gain.value = 0.8 * v; }
 
 /** Source de bruit blanc qui commence à l'instant « at ». */

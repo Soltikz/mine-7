@@ -2,14 +2,18 @@ import { Color3, TransformNode } from "@babylonjs/core";
 import { scene } from "./MineScene.ts";
 import { box, brassMat, cyl, darkIronMat, deskRoot, mat } from "./EnvironmentBuilder.ts";
 import { addPropSpot, charPos } from "./Character.ts";
-import { state } from "../core/GameState.ts";
+import { applyEffects, state } from "../core/GameState.ts";
 import { bus } from "../core/EventBus.ts";
-import { RADIO } from "../data/ExtraTexts.ts";
+import { RADIO, RADIO_FOREIGN, RADIO_GYM, RADIO_MUSIC } from "../data/ExtraTexts.ts";
+import type { Who } from "../data/VoiceLines.ts";
+import { notice } from "../ui/Notice.ts";
+import { type Bed, setRadioLevel, startBed, stopBed } from "../ui/RadioMusic.ts";
 import { speak, speaking } from "../ui/Voice.ts";
-import { radio as crackle } from "../ui/IntroSound.ts";
+import { audioOut, radio as crackle } from "../ui/IntroSound.ts";
 
 /* La radio du bureau : un vieux poste en bois posé sur le bureau. De temps en temps, Radio Moscou
-   diffuse une annonce de propagande (voix + sous-titre). On l'allume ou l'éteint d'un clic.
+   diffuse une annonce de propagande (voix + sous-titre). Chaque clic change de station : Radio Moscou,
+   musique populaire, culture physique, ou une station étrangère interdite (et brouillée).
    Plus on est loin du bureau, moins on l'entend. */
 
 const root = new TransformNode("radio", scene);
@@ -63,6 +67,12 @@ box("radioPlate", 0.08, 0.022, 0.006, brassMat, 0, Y0 + 0.155, FZ + 0.013, root)
 const ant = cyl("radioAntenna", 0.008, 0.45, darkIronMat, 0.2, Y0 + 0.45, -0.09, root, 5);
 ant.rotation.z = -0.35;
 
+// « œil magique » : le petit voyant vert des postes à lampes, qui brille quand une station est captée
+const eyeMat = mat("radioEye", "#2f6a36", { emissive: new Color3(0.2, 1, 0.35) });
+const eye = cyl("radioEye", 0.028, 0.012, eyeMat, 0, Y0 + 0.325, FZ + 0.004, root, 16);
+eye.rotation.x = Math.PI / 2;
+cyl("radioEyeRim", 0.036, 0.008, brassMat, 0, Y0 + 0.325, FZ + 0.001, root, 16).rotation.x = Math.PI / 2;
+
 /** Identifiant de l'objet cliquable (le mineur se tourne vers la radio). */
 export const radioId = addPropSpot(0.6 + 0.2, -2.7 - 0.32);
 for (const m of root.getChildMeshes()) m.metadata = { act: "prop", id: radioId };
@@ -72,46 +82,83 @@ const sub = document.createElement("div");
 sub.id = "radioSub";
 document.body.appendChild(sub);
 let subT = 0;
+/** Affiche un sous-titre pendant « dur » secondes. */
+function subtitle(text: string, dur: number): void { sub.textContent = text; sub.classList.add("on"); subT = dur; }
 
-let nextT = 70;                   // première annonce après un peu plus d'une minute
-let order = [...RADIO.keys()].sort(() => Math.random() - 0.5);
+/* ---------- les stations ----------
+   Chaque clic sur le poste passe à la station suivante : éteint → Radio Moscou → Musique populaire
+   → Culture physique → Ondes étrangères → éteint. L'aiguille du cadran se déplace sur la station choisie. */
+interface Station { name: string; bed: Bed; who: Who; lines: string[]; every: [number, number]; inOrder?: boolean; needle: number }
+const STATIONS: Station[] = [
+    { name: "Radio Moscou", bed: "moscow", who: "radio", lines: RADIO, every: [60, 110], needle: -0.12 },
+    { name: "Musique populaire", bed: "music", who: "radio", lines: RADIO_MUSIC, every: [90, 140], needle: -0.02 },
+    { name: "Culture physique", bed: "gym", who: "radio", lines: RADIO_GYM, every: [13, 16], inOrder: true, needle: 0.07 },
+    { name: "Ondes étrangères (interdit)", bed: "foreign", who: "foreign", lines: RADIO_FOREIGN, every: [25, 40], needle: 0.16 },
+];
+const NEEDLE_OFF = -0.17;
+/** Station écoutée : 0 = éteint, 1 à 4 = STATIONS[n - 1]. */
+let station = state.radioOn ? Math.max(1, state.radioSt) : 0;
+let bedOn: Bed | null = null;       // le son de station qui tourne vraiment (il attend que le son du jeu soit prêt)
+let nextT = 70;                     // prochaine phrase du speaker (première annonce après un peu plus d'une minute)
 let idx = 0;
+export const radioStation = (): number => station;
 
-/** Diffuse une annonce : grésillement, puis la voix du speaker, avec le sous-titre. */
-function announce(): void {
-    if (idx >= order.length) { order = [...RADIO.keys()].sort(() => Math.random() - 0.5); idx = 0; }
-    const text = RADIO[order[idx++]];
-    crackle(1.2);
+/** Le speaker de la station lit sa phrase suivante (dans l'ordre pour la gymnastique, au hasard sinon). */
+function announce(st: Station): void {
+    const text = st.inOrder ? st.lines[idx++ % st.lines.length] : st.lines[Math.floor(Math.random() * st.lines.length)];
+    crackle(0.8);
     setTimeout(() => {
-        if (!state.radioOn || speaking()) return;
-        // volume selon la distance au bureau : fort à côté, faible au fond de la mine
-        const p = charPos();
-        const d = Math.hypot(p.x - 1.65, p.z + 3);
-        speak("radio", text, Math.max(0.25, Math.min(1, 1.6 - d * 0.06)));
-        sub.textContent = text;
-        sub.classList.add("on");
-        subT = 2.5 + text.length * 0.065;
-    }, 900);
+        if (STATIONS[station - 1] !== st || speaking()) return;
+        speak(st.who, text, level());
+        subtitle(text, 2.5 + text.length * 0.065);
+    }, 700);
+    // la gymnastique fait une pause après la dernière phrase, avant de reprendre la séance
+    if (st.inOrder && idx % st.lines.length === 0) nextT += 40;
 }
 
-/** Clic sur la radio : on l'allume ou on l'éteint. */
+/** Volume selon la distance au bureau : fort à côté, faible au fond de la mine. */
+function level(): number {
+    const p = charPos();
+    return Math.max(0.15, Math.min(1, 1.6 - Math.hypot(p.x - 1.65, p.z + 3) * 0.06));
+}
+
+/** Clic sur la radio : station suivante (ou extinction après la dernière). */
 export function toggleRadio(): void {
-    state.radioOn = !state.radioOn;
-    crackle(0.4);
-    // (pas de grand message : le cadran s'allume ou s'éteint, et on entend le grésillement)
-    if (state.radioOn) nextT = 4;
+    station = (station + 1) % (STATIONS.length + 1);
+    state.radioOn = station > 0;
+    if (station > 0) state.radioSt = station;
+    crackle(0.5);
+    idx = 0;
+    nextT = station === 2 ? 2 : 4;
+    // (pas de grand message : le nom de la station s'affiche en sous-titre)
+    subtitle(station ? "📻 " + STATIONS[station - 1].name : "📻 Radio éteinte", 2.2);
 }
 
 /** Appelé à chaque image pendant la partie. */
 export function updateRadio(dt: number, t: number): void {
-    // cadran allumé qui vacille un peu quand la radio marche
-    dialMat.emissiveColor = state.radioOn ? new Color3(0.9, 0.6, 0.2).scale(0.85 + 0.15 * Math.sin(t * 7)) : new Color3(0.05, 0.03, 0.02);
-    if (state.radioOn) needleMesh.position.x = -0.05 + 0.006 * Math.sin(t * 0.7);   // on « cherche la station »
+    const on = station > 0 && !state.ending;
+    const st = on ? STATIONS[station - 1] : null;
+    // cadran allumé qui vacille un peu, œil magique vert, aiguille qui glisse vers la station
+    dialMat.emissiveColor = on ? new Color3(0.9, 0.6, 0.2).scale(0.85 + 0.15 * Math.sin(t * 7)) : new Color3(0.05, 0.03, 0.02);
+    eyeMat.emissiveColor = on ? new Color3(0.2, 1, 0.35).scale(st!.bed === "foreign" ? 0.4 + 0.4 * Math.random() : 0.8) : new Color3(0, 0.03, 0.01);
+    const want = st ? st.needle + 0.004 * Math.sin(t * 0.7) : NEEDLE_OFF;
+    needleMesh.position.x += (want - needleMesh.position.x) * Math.min(1, dt * 4);
     if (subT > 0) { subT -= dt; if (subT <= 0) sub.classList.remove("on"); }
-    if (!state.radioOn || state.ending || state.tutoStep < 99) return;
+    // le son de la station : démarré dès que possible, coupé à l'extinction ou pendant une fin
+    const bed = st ? st.bed : null;
+    if (bed !== bedOn) { if (bed) { startBed(bed); if (audioOut()) bedOn = bed; } else { stopBed(); bedOn = null; } }
+    // la musique baisse quand quelqu'un parle (speaker, lettre, pensée)
+    setRadioLevel(on ? level() * (speaking() ? 0.3 : 1) : 0);
+    if (!st || state.tutoStep < 99) return;
     nextT -= dt;
-    // on attend qu'aucune autre voix ne parle (lettre, pensée)
-    if (nextT <= 0 && !speaking()) { nextT = 150 + Math.random() * 90; announce(); }
+    if (nextT <= 0 && !speaking()) { nextT = st.every[0] + Math.random() * (st.every[1] - st.every[0]); announce(st); }
 }
 
-bus.on("RESET", () => { nextT = 70; sub.classList.remove("on"); subT = 0; });
+// l'inspecteur arrive : s'il entend la station étrangère, il coupe le poste et le note dans votre dossier
+bus.on("INSPECTION_VISIT", () => {
+    if (station !== 4) return;
+    station = 0; state.radioOn = false;
+    applyEffects({ suspicion: 15 });
+    notice("L'inspecteur a entendu la radio", "Une station étrangère, dans le bureau d'un contremaître ! C'est noté dans votre dossier (+suspicion).", "warn", 5);
+});
+bus.on("RESET", () => { nextT = 70; sub.classList.remove("on"); subT = 0; station = 1; });

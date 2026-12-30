@@ -81,6 +81,7 @@ export interface State {
     debrisDone: number[];
     /** La radio du bureau est allumée. */
     radioOn: boolean;
+    radioSt: number;            // dernière station écoutée (scene/Radio.ts)
 }
 
 const KEY = "mine7.spec.v3";       // v3 : plus de jours, Plans et réseau (les anciennes sauvegardes repartent de zéro)
@@ -97,7 +98,7 @@ const fresh = (): State => ({
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,
     tutoStep: 0,
-    wagonDerailed: 0, machineBroken: 0, keepsakes: [], debrisDone: [], radioOn: true,
+    wagonDerailed: 0, machineBroken: 0, keepsakes: [], debrisDone: [], radioOn: true, radioSt: 1,
 });
 
 export let state: State = load();

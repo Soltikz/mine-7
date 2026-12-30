@@ -149,6 +149,7 @@ export function updateInspection(dt: number): void {
             if (doorIsOpen()) {
                 phase = "visit"; t = 0; checked = false; setAlarm(false); snd.clunk();
                 buildTour();
+                bus.emit("INSPECTION_VISIT");        // (la radio du bureau écoute : station interdite ?)
                 locks.convoy = true;                 // la draisine est sur la voie : le convoi ne part pas
                 notice("Garde-à-vous !", "L'inspecteur du Parti arrive en draisine et va faire le tour de la mine. Restez immobile : le travail (et le chrono du Plan) reprendra après sa visite.", "warn", 5);
             }

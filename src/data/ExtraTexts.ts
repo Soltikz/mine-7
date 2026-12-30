@@ -13,6 +13,34 @@ export const RADIO: string[] = [
     "Ici Moscou. Météo de l'Oural : neige et grand froid. Mais les mineurs soviétiques ne craignent pas l'hiver.",
     "Ici Moscou. Le Festival mondial de la jeunesse s'achève dans la joie. La jeunesse du monde a vu la force du socialisme.",
     "Ici Moscou. Message aux brigades des mines : le Parti attend vos chiffres. Ne le décevez pas.",
+    "Ici Moscou. Sport : le Spartak bat le Dynamo deux buts à un, devant cent mille spectateurs.",
+    "Ici Moscou. Hockey sur glace : notre équipe nationale écrase ses adversaires. Le monde salue nos champions.",
+    "Ici Moscou. Échecs : le championnat d'URSS se poursuit. Nos grands maîtres restent les meilleurs du monde.",
+    "Ici Moscou. Une nouvelle centrale électrique alimente les villes de Sibérie. La lumière d'Ilitch arrive jusque dans la taïga.",
+];
+
+/* Les autres stations du poste (scene/Radio.ts) : chaque clic sur la radio passe à la suivante. */
+/** Station « Musique populaire » : le speaker présente l'air suivant (la musique elle-même est jouée par ui/RadioMusic.ts). */
+export const RADIO_MUSIC: string[] = [
+    "Et maintenant, un air d'accordéon pour les travailleurs de l'équipe de nuit.",
+    "Programme musical : l'orchestre populaire de Sverdlovsk joue pour les mineurs de l'Oural.",
+    "Vous écoutez le concert du soir. Une valse, pour ceux qui pensent à leur village.",
+    "Une marche, pour donner du cœur à l'ouvrage aux brigades de choc.",
+];
+/** Station « Culture physique » : la gymnastique de production, lue par l'animateur, sur un air de piano. */
+export const RADIO_GYM: string[] = [
+    "Culture physique de production ! Debout, camarades. Levez les bras… un, deux, trois, quatre.",
+    "Penchez-vous en avant. Les mains vers le sol. Un, deux. Respirez profondément.",
+    "Tournez les épaules. Un ouvrier en forme est un ouvrier productif. Un, deux, trois, quatre.",
+    "Marchez sur place, en levant bien les genoux. Plus haut ! Le Plan n'attend pas.",
+    "Fin de la séance. Merci, camarades. Retournez au travail avec énergie.",
+];
+/** Station interdite, brouillée : une voix venue de l'étranger. Si l'inspecteur l'entend, la suspicion monte. */
+export const RADIO_FOREIGN: string[] = [
+    "Ici une voix libre… À l'Est, des milliers de prisonniers travaillent encore dans les camps.",
+    "Les ouvriers de Berlin et de Budapest se souviennent… Ne croyez pas tout ce que dit Moscou.",
+    "Le satellite, oui… Mais combien de mineurs affamés pour le payer ?",
+    "Message pour l'Oural : vous n'êtes pas seuls. Nous parlons chaque nuit, à la même heure.",
 ];
 
 /** Défis du contremaître : objectifs courts et facultatifs. {n} et {s} sont remplacés par le nombre et le temps. */

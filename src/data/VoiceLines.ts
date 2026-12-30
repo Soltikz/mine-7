@@ -3,7 +3,7 @@ import { ESCAPE, GOULAG, HERO } from "../ui/EndingTexts.ts";
 import letters from "./letters.json";
 import { DEPART, NET_TEXTS, WARN } from "./LetterTexts.ts";
 import { THOUGHTS } from "./Thoughts.ts";
-import { KEEPSAKES, RADIO } from "./ExtraTexts.ts";
+import { KEEPSAKES, RADIO, RADIO_FOREIGN, RADIO_GYM, RADIO_MUSIC } from "./ExtraTexts.ts";
 
 /* Les voix du jeu.
    Chaque texte lu à voix haute a son fichier son, public/voices/<clé>.mp3, fabriqué une seule fois
@@ -12,7 +12,7 @@ import { KEEPSAKES, RADIO } from "./ExtraTexts.ts";
    Ce fichier ne contient que des données (aucun son n'est joué ici) : il sert au jeu (ui/Voice.ts) et au script. */
 
 /** Les personnages qui parlent. */
-export type Who = "narr" | "party" | "agent" | "nadia" | "mother" | "macha" | "seriozha" | "volkov" | "radio";
+export type Who = "narr" | "party" | "agent" | "nadia" | "mother" | "macha" | "seriozha" | "volkov" | "radio" | "foreign";
 
 /** Texte réellement prononcé : sans retours à la ligne, sans signature « — S. », sans « Sérioja : » devant la réplique. */
 export function spoken(text: string): string {
@@ -60,7 +60,8 @@ export function allLines(): { who: Who; text: string }[] {
     // pensées du contremaître
     for (const list of Object.values(THOUGHTS)) add("volkov", ...list);
     // radio du bureau, et souvenirs réveillés par les objets trouvés dans les décombres
-    add("radio", ...RADIO);
+    add("radio", ...RADIO, ...RADIO_MUSIC, ...RADIO_GYM);
+    add("foreign", ...RADIO_FOREIGN);
     for (const k of Object.values(KEEPSAKES)) if (k.memory) add("volkov", k.memory);
     return out;
 }
