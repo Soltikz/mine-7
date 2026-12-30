@@ -27,7 +27,8 @@ function load(url: string): Promise<AssetContainer> {
 }
 
 type Hat = "kgb" | "cap" | "scarf" | "none";
-interface Spec { url: string; height: number; colors: Record<string, string>; hat: Hat; hatColor?: string }
+/** uniform : ceinturon, baudrier et pattes d'épaule (gardes en uniforme). */
+interface Spec { url: string; height: number; colors: Record<string, string>; hat: Hat; hatColor?: string; uniform?: boolean }
 
 /** Crée un personnage : racine vide tout de suite, modèle ajouté dès qu'il est chargé. */
 function person(name: string, spec: Spec): Person {
@@ -56,6 +57,8 @@ function person(name: string, spec: Spec): Person {
                 done.set(src, s);
             }
             m.material = done.get(src)!;
+            // sous la casquette d'officier, les cheveux sont cachés (ils dépassaient de 7 cm au-dessus de la calotte)
+            if (spec.hat === "kgb" && src.name.endsWith("Hair")) m.isVisible = false;
         }
         // mise à la taille voulue
         model.computeWorldMatrix(true);
@@ -70,6 +73,7 @@ function person(name: string, spec: Spec): Person {
             model.getChildTransformNodes(false).forEach(t => t.computeWorldMatrix(true));
             const head = model.getChildTransformNodes(false).find(t => t.name.endsWith("Head"));
             if (head) addHat(name, spec, head);
+            if (spec.uniform) addUniform(name, model);
             root.position.copyFrom(was); root.rotation.y = ry;
         }
         for (const g of inst.animationGroups) {
@@ -86,25 +90,88 @@ function person(name: string, spec: Spec): Person {
 function addHat(name: string, spec: Spec, head: TransformNode): void {
     const s = spec.height / 1.8;                         // tailles prévues pour un adulte de 1,80 m
     const hp = head.getAbsolutePosition();
-    const col = (hex: string) => { const m = new StandardMaterial(name + hex, scene); m.diffuseColor = Color3.FromHexString(hex).scale(0.7); m.ambientColor = Color3.FromHexString(hex); m.specularColor = Color3.Black(); return m; };
+    // matériau simple ; « amb » baisse la lumière ambiante (la casquette ne doit pas briller plus que le visage),
+    // « spec » donne un reflet (cuir verni de la visière)
+    const col = (hex: string, amb = 1, spec = 0) => {
+        const m = new StandardMaterial(name + hex, scene), c = Color3.FromHexString(hex);
+        m.diffuseColor = c.scale(0.7); m.ambientColor = c.scale(amb); m.specularColor = new Color3(spec, spec, spec); m.specularPower = 48;
+        return m;
+    };
     const hat = new TransformNode(name + "Hat", scene);
     if (spec.hat === "scarf") {
         const sc = MeshBuilder.CreateSphere(name + "Scarf", { diameter: 0.3 * s, segments: 12, slice: 0.55 }, scene);
         sc.material = col(spec.hatColor ?? "#8a2a22"); sc.parent = hat; sc.position.y = 0.05 * s;
         sc.scaling.set(1.05, 1, 1.12);
+    } else if (spec.hat === "kgb") {
+        /* casquette d'officier (« furajka ») : bandeau cramoisi, calotte large et plate avec un liseré rouge,
+           visière noire vernie inclinée vers le bas, jugulaire noire et cocarde (étoile rouge sur un rond doré) */
+        const crown = col(spec.hatColor ?? "#22345e", 0.75), red = col("#7e1714", 0.8), black = col("#0e0d0c", 1, 0.5);
+        const band = MeshBuilder.CreateCylinder(name + "CapBand", { diameter: 0.3 * s, height: 0.055 * s, tessellation: 24 }, scene);
+        band.material = red; band.parent = hat; band.position.y = 0.12 * s;
+        const top = MeshBuilder.CreateCylinder(name + "CapTop", { diameterTop: 0.37 * s, diameterBottom: 0.3 * s, height: 0.05 * s, tessellation: 24 }, scene);
+        top.material = crown; top.parent = hat; top.position.y = 0.17 * s;
+        const pipe = MeshBuilder.CreateTorus(name + "CapPipe", { diameter: 0.37 * s, thickness: 0.012 * s, tessellation: 24 }, scene);
+        pipe.material = red; pipe.parent = hat; pipe.position.y = 0.195 * s;
+        // visière : un demi-disque aplati, devant, penché vers le bas
+        const visor = MeshBuilder.CreateCylinder(name + "Visor", { diameter: 0.28 * s, height: 0.012 * s, tessellation: 24, arc: 0.5 }, scene);
+        visor.material = black; visor.parent = hat; visor.position.set(0, 0.095 * s, 0.1 * s);
+        visor.rotation.set(0.35, Math.PI, 0);
+        const strap = MeshBuilder.CreateBox(name + "Strap", { width: 0.24 * s, height: 0.012 * s, depth: 0.01 * s }, scene);
+        strap.material = black; strap.parent = hat; strap.position.set(0, 0.11 * s, 0.15 * s);
+        const badge = MeshBuilder.CreateCylinder(name + "Badge", { diameter: 0.045 * s, height: 0.008 * s, tessellation: 12 }, scene);
+        badge.material = col("#c9a23a", 0.9); badge.parent = hat; badge.position.set(0, 0.125 * s, 0.152 * s); badge.rotation.x = Math.PI / 2;
+        const star = MeshBuilder.CreateCylinder(name + "Star", { diameter: 0.03 * s, height: 0.01 * s, tessellation: 5 }, scene);
+        star.material = col("#b0201a", 1); star.parent = hat; star.position.set(0, 0.125 * s, 0.157 * s); star.rotation.set(Math.PI / 2, 0, Math.PI / 2);
     } else {
         const top = MeshBuilder.CreateCylinder(name + "CapTop", { diameterTop: 0.36 * s, diameterBottom: 0.3 * s, height: 0.1 * s, tessellation: 14 }, scene);
         top.material = col(spec.hatColor ?? "#2a2622"); top.parent = hat; top.position.y = 0.17 * s;
-        if (spec.hat === "kgb") {
-            const band = MeshBuilder.CreateCylinder(name + "CapBand", { diameter: 0.31 * s, height: 0.05 * s, tessellation: 14 }, scene);
-            band.material = col("#a32018"); band.parent = hat; band.position.y = 0.11 * s;
-        }
         const visor = MeshBuilder.CreateBox(name + "Visor", { width: 0.22 * s, height: 0.02 * s, depth: 0.12 * s }, scene);
         visor.material = col("#141210"); visor.parent = hat; visor.position.set(0, 0.1 * s, 0.17 * s);
     }
     for (const m of hat.getChildMeshes()) m.isPickable = false;
     hat.position.copyFrom(hp);
+    // la casquette d'officier se porte haut : sinon la visière tombait sur les yeux et le crâne dépassait de la calotte
+    if (spec.hat === "kgb") hat.position.y += 0.065 * s;
     hat.setParent(head);                                  // garde sa place dans le monde, puis suit la tête
+}
+
+/** Équipement de garde : ceinturon de cuir à boucle, baudrier en travers de la poitrine, pattes d'épaule rouges.
+    Les pièces sont mesurées sur le corps (pose de départ) puis accrochées aux os : elles suivent la marche. */
+function addUniform(name: string, model: TransformNode): void {
+    const nodes = model.getChildTransformNodes(false);
+    const bone = (n: string) => nodes.find(t => t.name.endsWith("_" + n) || t.name.endsWith(n));
+    const body = model.getChildMeshes().find(m => m.name.includes("Suit_Body"));
+    const abd = bone("Abdomen"), chest = bone("Chest");
+    if (!body || !abd || !chest) return;
+    body.computeWorldMatrix(true); body.refreshBoundingInfo({ applySkeleton: true });
+    const bb = body.getBoundingInfo().boundingBox;
+    const w = bb.maximumWorld.x - bb.minimumWorld.x, d = bb.maximumWorld.z - bb.minimumWorld.z;
+    const leather = new StandardMaterial(name + "Leather", scene);
+    leather.diffuseColor = Color3.FromHexString("#3a2416"); leather.ambientColor = Color3.FromHexString("#4a3020"); leather.specularColor = new Color3(0.15, 0.12, 0.1);
+    const brass = new StandardMaterial(name + "Brass", scene);
+    brass.diffuseColor = Color3.FromHexString("#a8842e"); brass.ambientColor = Color3.FromHexString("#8a6a24"); brass.specularColor = new Color3(0.4, 0.35, 0.2);
+    const red = new StandardMaterial(name + "Boards", scene);
+    red.diffuseColor = Color3.FromHexString("#6e1612"); red.ambientColor = Color3.FromHexString("#7e1a14"); red.specularColor = Color3.Black();
+    const a = abd.getAbsolutePosition(), c = chest.getAbsolutePosition();
+    // ceinturon : un anneau aplati autour de la taille, un peu plus large que le corps
+    const belt = MeshBuilder.CreateTorus(name + "Belt", { diameter: 1, thickness: 0.07, tessellation: 24 }, scene);
+    belt.material = leather; belt.position.set(a.x, a.y + 0.02, a.z); belt.scaling.set(w * 0.5, 0.6, d * 0.95);
+    const buckle = MeshBuilder.CreateBox(name + "Buckle", { width: 0.07, height: 0.06, depth: 0.02 }, scene);
+    buckle.material = brass; buckle.position.set(a.x, a.y + 0.02, a.z + d * 0.48);
+    // baudrier : de l'épaule droite à la hanche gauche, sur la poitrine
+    const strap = MeshBuilder.CreateBox(name + "Baldric", { width: 0.045, height: (c.y - a.y) * 2.1, depth: 0.012 }, scene);
+    strap.material = leather; strap.position.set(c.x, (a.y + c.y) / 2 + 0.06, c.z + d * 0.47); strap.rotation.z = 0.5;
+    for (const p of [belt, buckle, strap]) { p.isPickable = false; p.setParent(p === belt || p === buckle ? abd : chest); }
+    // pattes d'épaule
+    for (const side of ["L", "R"]) {
+        const sh = bone("Shoulder." + side);
+        if (!sh) continue;
+        const sp = sh.getAbsolutePosition();
+        const board = MeshBuilder.CreateBox(name + "Board" + side, { width: 0.13, height: 0.015, depth: 0.06 }, scene);
+        board.material = red; board.isPickable = false;
+        board.position.set(sp.x + (sp.x > a.x ? 0.06 : -0.06), sp.y + 0.05, sp.z);
+        board.setParent(sh);
+    }
 }
 
 /** Joue une animation en boucle (Walk, Idle…), avec une vitesse ; ne relance pas celle qui joue déjà. */
@@ -128,10 +195,10 @@ export function placePerson(p: Person, on: boolean, x = 0, y = 0, z = 0, ry = 0,
 
 /* ---------- la distribution ---------- */
 /** L'inspecteur du Parti : manteau gris, casquette du KGB, et l'agent qui l'accompagne (manteau militaire). */
-export const inspectorP = person("inspectorP", { url: officerUrl, height: 1.85, hat: "kgb", hatColor: "#1f3a7a",
+export const inspectorP = person("inspectorP", { url: officerUrl, height: 1.85, hat: "kgb", hatColor: "#22345e",
     colors: { Suit: "#4a4e56", Tie: "#2a2a2a", White: "#cfcabd", Black: "#151311" } });
-export const guardP = person("guardP", { url: officerUrl, height: 1.88, hat: "kgb", hatColor: "#1f3a7a",
-    colors: { Suit: "#46503a", Tie: "#46503a", White: "#3a4230", Black: "#151311" } });
+export const guardP = person("guardP", { url: officerUrl, height: 1.88, hat: "kgb", hatColor: "#22345e", uniform: true,
+    colors: { Suit: "#4a5238", Tie: "#2e3424", White: "#3c4430", Black: "#151311" } });
 /** Sérioja (l'homme du réseau) et la famille du contremaître. */
 export const seriozhaP = person("seriozhaP", { url: minerUrl, height: 1.8, hat: "cap",
     colors: { Worker_Vest: "#2c2a26", Worker_Yellow: "#2a2622", Brown: "#3a3128" } });
@@ -146,8 +213,8 @@ export const michaP = person("michaP", { url: minerUrl, height: 1.02, hat: "cap"
     avec une couleur de veste un peu différente pour chacun. */
 /** Personnage officiel pour la fin « Goulag » (juges du tribunal, gardes du camp) : le modèle de l'officier,
     avec la couleur de vareuse et la casquette choisies. */
-export function makeOfficial(name: string, suit: string, hatColor = "#1f3a7a"): Person {
-    return person(name, { url: officerUrl, height: 1.84, hat: "kgb", hatColor,
+export function makeOfficial(name: string, suit: string, hatColor = "#22345e", uniform = false): Person {
+    return person(name, { url: officerUrl, height: 1.84, hat: "kgb", hatColor, uniform,
         colors: { Suit: suit, Tie: "#2a2a2a", White: "#cfcabd", Black: "#151311" } });
 }
 /** Détenu du camp (fin « Goulag ») : le modèle du mineur, en vêtements gris et casquette sombre. */

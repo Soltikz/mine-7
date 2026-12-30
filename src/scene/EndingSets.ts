@@ -199,7 +199,7 @@ snowPs.direction1 = new Vector3(-0.3, -1, -0.2); snowPs.direction2 = new Vector3
 snowPs.minEmitPower = 0.2; snowPs.maxEmitPower = 0.6;
 /** Les détenus de la colonne, et le garde du camp. */
 const prisoners = [0, 1, 2, 3].map(makePrisoner);
-const campGuard = makeOfficial("campGuard", "#46503a");
+const campGuard = makeOfficial("campGuard", "#4a5238", "#22345e", true);
 
 /* ---------- allumer / éteindre les décors ---------- */
 let saved: { clear: Color4; fog: Color3; dens: number; amb: Color3 } | null = null;

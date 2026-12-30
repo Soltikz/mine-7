@@ -127,17 +127,21 @@ const M = { x: 0.1, z: -1.5 };
 /** Trajets des deux agents du Comité : de la porte jusque devant le mineur (WALK secondes). */
 /* Trajets des agents : ils entrent par la porte, longent le quai (z ≈ 0,8, devant le levier) puis tournent vers
    le mineur ; « mid » est le coin du trajet, pour qu'ils ne traversent pas le levier. */
-const INSP = { from: v(3.3, 0, 0.8), mid: v(1.35, 0, 0.8), to: v(1.65, 0, -1.6) };
-const GUARD = { from: v(3.6, 0, 1.2), mid: v(1.45, 0, 1.1), to: v(1.4, 0, -0.55) };
+/* (ils partent de dehors, derrière la grille, qui se lève dès le début : avant, ils apparaissaient dans les barreaux) */
+const INSP = { from: v(6.6, 0, 0.8), mid: v(1.35, 0, 0.8), to: v(1.65, 0, -1.6) };
+const GUARD = { from: v(7.4, 0, 1.3), mid: v(1.45, 0, 1.1), to: v(1.4, 0, -0.55) };
+/** Ils se mettent en marche quand la grille est à moitié levée (IN secondes). */
+const IN = 0.9;
 /** Position sur un trajet en deux morceaux (from → mid → to), k de 0 à 1, à vitesse régulière. */
 function along(p: { from: Vector3; mid: Vector3; to: Vector3 }, k: number): Vector3 {
     const a = Vector3.Distance(p.from, p.mid), b = Vector3.Distance(p.mid, p.to), d = k * (a + b);
     return d < a ? lerp(p.from, p.mid, d / a) : lerp(p.mid, p.to, (d - a) / b);
 }
-const WALK = 6;
+const WALK = 5.6;
 /* Arrestation : les agents emmènent le mineur comme un prisonnier, l'inspecteur devant, le second agent à son côté,
    le long de ce trajet (du bureau jusqu'à la porte de la mine), entre ESC0 et ESC1 secondes. */
-const ESC = [v(M.x, 0, M.z), v(1.0, 0, 0.8), v(4.4, 0, 0.9)];
+// (le trajet continue dehors, après la grille : sinon l'inspecteur, qui marche devant, s'arrêtait sur le seuil)
+const ESC = [v(M.x, 0, M.z), v(1.0, 0, 0.8), v(4.4, 0, 0.9), v(9.0, 0, 0.9)];
 const ESC0 = 9.0, ESC1 = 14.6, ESC_SPEED = 1.0;      // marche lente : 5,6 m en 5,6 s
 /** Point du trajet d'arrestation à la distance s (avant le départ, s < 0 : on reste au point de départ). */
 function escAt(s: number): Vector3 {
@@ -272,7 +276,7 @@ function buildEscape(alone: boolean): void {
 }
 
 /* Fin « Goulag » : temps de début du procès (TS) et de l'arrivée au camp (CS). */
-const TS = 21.4, CS = 32.6, CLOSE = 10.5;
+const TS = 21.4, CS = TS + 15.2, CLOSE = 10.5;
 function buildGoulag(): void {
     end = CS + 26;
     const why = GOULAG.why[id] ?? GOULAG.why.goulag;
@@ -312,7 +316,7 @@ function buildGoulag(): void {
             placeGuard(true, pg.x, pg.z, ry, t + 0.3);
             return;
         }
-        const ki = Math.min(1, t / WALK), kg = Math.min(1, t / (WALK + 0.6));
+        const ki = Math.min(1, Math.max(0, (t - IN) / WALK)), kg = Math.min(1, Math.max(0, (t - IN - 0.3) / (WALK + 0.4)));
         const pi = along(INSP, ki), pg = along(GUARD, kg);
         // en marche : ils regardent où ils vont (un peu plus loin sur le trajet) ; arrêtés : ils regardent le mineur
         const face = (p: Vector3, k: number, path: { from: Vector3; mid: Vector3; to: Vector3 }) => {
@@ -320,8 +324,8 @@ function buildGoulag(): void {
             const q = along(path, Math.min(1, k + 0.05));
             return Math.atan2(q.x - p.x, q.z - p.z);
         };
-        placeInspector(true, pi.x, pi.z, face(pi, ki, INSP), ki < 1 ? t : 0);
-        placeGuard(true, pg.x, pg.z, face(pg, kg, GUARD), kg < 1 ? t + 0.3 : 0);
+        placeInspector(true, pi.x, pi.z, face(pi, ki, INSP), ki > 0 && ki < 1 ? t : 0);
+        placeGuard(true, pg.x, pg.z, face(pg, kg, GUARD), kg > 0 && kg < 1 ? t + 0.3 : 0);
     };
     shots = [
         // plan large : la lampe rouge clignote, les deux hommes entrent
@@ -335,8 +339,8 @@ function buildGoulag(): void {
         // le bureau : le cadre tombe et se brise
         { start: 15.4, dur: 5.6, fadeIn: true, pose: (k) => { const t = photoAt(); return { tgt: t.add(v(0, -0.1, 0.1)), pos: t.add(lerp(v(-0.5, 0.75, 1.1), v(-0.35, 0.6, 0.85), k)) }; } },
         // LE PROCÈS : la salle vue de derrière le box, puis le président qui lit, puis l'accusé vu de l'estrade
-        { start: TS, dur: 4.2, fadeIn: true, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.6, 2.7, -4.2), v(0.4, 2.3, -3.3), k)), tgt: TRIAL.add(v(0, 1.6, 2.6)) }) },
-        { start: TS + 4.2, dur: 4.0, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.7, 1.95, 0.6), v(0.5, 1.95, 0.9), k)), tgt: TRIAL.add(v(0, 2.0, 3.0)) }) },
+        { start: TS, dur: 3.2, fadeIn: true, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.6, 2.7, -4.2), v(0.4, 2.3, -3.3), k)), tgt: TRIAL.add(v(0, 1.6, 2.6)) }) },
+        { start: TS + 3.2, dur: 5.0, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.7, 1.95, 0.6), v(0.5, 1.95, 0.9), k)), tgt: TRIAL.add(v(0, 2.0, 3.0)) }) },
         { start: TS + 8.2, dur: CS - TS - 8.2, pose: (k) => ({ pos: TRIAL.add(lerp(v(0.9, 2.5, 3.7), v(0.7, 2.4, 3.4), k)), tgt: TRIAL.add(v(0, 1.3, -1.6)) }) },
         // LE CAMP : plan large du portail dans la neige, puis derrière la colonne, puis du mirador quand le portail se ferme
         { start: CS, dur: 5, fadeIn: true, pose: (k) => ({ pos: CAMP.add(lerp(v(-7, 2.8, -15), v(-5.5, 2.5, -12.5), k)), tgt: CAMP.add(v(0, 1.8, -3)) }) },
@@ -346,12 +350,11 @@ function buildGoulag(): void {
         { start: CS + 14, dur: end - CS - 14, hold: true, pose: () => ({ pos: CAMP.add(v(3.6, 8.3, 4.0)), tgt: CAMP.add(v(0, 0.6, 1.8)) }) },
     ];
     cues = [
-        { at: 0, run: () => { setAlarm(true); setAlert(true); } },
+        { at: 0, run: () => { setAlarm(true); setAlert(true); holdDoor(true); } },     // la grille se lève : ils arrivent
         { at: 0.3, run: () => snd.siren(5.5) },
         { at: 1.0, run: () => say(GOULAG.alarm) },
         { at: 6.2, run: () => say("") },
         { at: 8.0, run: () => say(GOULAG.order) },
-        { at: 8.6, run: () => holdDoor(true) },                    // on lève la porte : le prisonnier va sortir
         { at: 9.0, run: () => cineGear(false) },                   // on lui a pris sa pioche et son sac
         { at: 14.6, run: () => { say(""); toBlack(true, 0.6); setAlert(false); holdDoor(false); } },
         { at: 15.2, run: () => snd.doorSlam() },
@@ -360,8 +363,9 @@ function buildGoulag(): void {
         // le procès
         { at: TS - 0.2, run: () => { showSet("trial"); setAlarm(false); } },
         { at: TS + 0.8, run: () => say(TRIAL_TXT.charge[id] ?? TRIAL_TXT.charge.goulag) },
-        { at: TS + 4.6, run: () => say(TRIAL_TXT.verdict) },
-        { at: TS + 9.4, run: () => { say(""); snd.stamp(); } },             // le coup de marteau
+        // (chaque réplique attend la fin de la précédente : avant, le verdict coupait l'accusation)
+        { at: TS + 8.2, run: () => say(TRIAL_TXT.verdict) },
+        { at: TS + 13.8, run: () => { say(""); snd.stamp(); } },             // le coup de marteau
         { at: CS - 0.6, run: () => toBlack(true, 0.5) },
         // le camp
         { at: CS - 0.1, run: () => { showSet("camp"); snd.windStart(0.3); } },

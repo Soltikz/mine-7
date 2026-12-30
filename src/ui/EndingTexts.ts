@@ -44,7 +44,8 @@ export const TRIAL = {
         goulag: "Article 58. L'accusé a désobéi au Parti et aidé les ennemis du peuple.",
         goulag_plan: "Article 58, alinéa 7. L'accusé a saboté le Plan socialiste de la mine numéro 7.",
         goulag_family: "Article 58, alinéa 10. Propagande antisoviétique. Dénoncé par son propre fils.",
-        goulag_mourning: "Article 58, alinéa 14. Sabotage. L'accusé a laissé mourir sa famille plutôt que de servir le Parti.",
+        // (le deuil n'est pas un crime pour le Parti : on lui reproche de ne plus travailler)
+        goulag_mourning: "Article 58, alinéa 14. Sabotage. L'accusé a cessé de servir le Parti et abandonné la mine numéro 7.",
         goulag_caught: "Article 58, alinéa 12. L'accusé cachait un ennemi du peuple dans sa mine.",
     } as Record<string, string>,
     verdict: "Le tribunal du peuple vous condamne à dix ans de camp de travail. Le verdict est sans appel.",
