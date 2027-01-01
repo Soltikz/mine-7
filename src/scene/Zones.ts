@@ -184,13 +184,13 @@ function buildPlug(z: ZoneDef): void {
     lumpWall(root, p.axis, p.axis === "x" ? p.z : p.x, a, b, 1.5);
     // planche de repérage avec le panneau de dynamitage, côté galerie ouverte
     const toward = p.axis === "x" ? [0, Math.sign(p.stand[1] - p.z)] : [Math.sign(p.stand[0] - p.x), 0];
-    // 1,8 m devant le centre de l'éboulis : à 1,1 m, la planche était à moitié enfoncée dans le tas de roches
-    // (et décalée de 1,7 m sur le côté : en face, les blocs de l'éboulis la cachaient à moitié)
+    // la planche est plaquée contre la paroi, juste à côté du passage bouché (4,3 m du centre : le trou fait 7,2 m de large)
+    // et à 1,35 m de l'axe du mur (les blocs de roche avancent jusqu'à 1,2 m) : avant, elle flottait au milieu de la galerie
     const side = p.axis === "x" ? [1, 0] : [0, 1];
-    const bx = p.x + toward[0] * 2.8 + side[0] * 1.7, bz = p.z + toward[1] * 2.8 + side[1] * 1.7;   // (les blocs de l éboulis avancent jusqu à 2,6 m)
+    const bx = p.x + toward[0] * 1.35 + side[0] * 4.3, bz = p.z + toward[1] * 1.35 + side[1] * 4.3;
     const board = new TransformNode("plugMark", scene);
     board.parent = root;
-    board.position.set(bx, fl + 1.15, bz);            // assez bas pour passer sous les stalactites
+    board.position.set(bx, floorHeight(bx, bz) + 1.15, bz);            // assez bas pour passer sous les stalactites
     board.rotation.y = p.axis === "x" ? 0 : Math.PI / 2;
     const bd = box("board", 1.0, 1.3, 0.07, markMat, 0, 0, 0, board); bd.isPickable = false;
     // le panneau peint, sur la face de la planche tournée vers la galerie
@@ -207,7 +207,7 @@ function buildPlug(z: ZoneDef): void {
     const marks: Mesh[] = [sign];
     // caisse de dynamite flottante, un peu au-dessus de la planche
     const icon = dynamiteIcon(root);
-    icon.position.set(bx, fl + 2.1, bz);
+    icon.position.set(bx, floorHeight(bx, bz) + 2.1, bz);
     icon.setEnabled(false);
     const beam = MeshBuilder.CreateCylinder("blastBeam", { diameterTop: 1.4, diameterBottom: 0.8, height: 6, tessellation: 16 }, scene);
     beam.material = beamMat; beam.parent = root; beam.isPickable = false;
@@ -220,7 +220,7 @@ function buildPlug(z: ZoneDef): void {
     hit.visibility = 0.001;
     hit.metadata = { act: "plug", id: z.id };
     plugs.set(z.id, { root, marks, lit: false, fuse: -1, charge: null, spark: new Vector3(p.x + toward[0] * 1.6, fl + 0.7, p.z + toward[1] * 1.6), beam,
-        tex, shown: "", icon, iconY: fl + 2.1 });
+        tex, shown: "", icon, iconY: floorHeight(bx, bz) + 2.1 });
 }
 for (const z of ZONES) {
     if (z.plug && !zoneOpen(z.id)) buildPlug(z);

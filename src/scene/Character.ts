@@ -6,7 +6,6 @@ import { cartX, seatPose, seatX } from "./CartController.ts";
 import { nodeDepleted, nodes } from "./Nodes.ts";
 import { pilePos } from "./Debris.ts";
 import { zcartPos, zcarts } from "./ZoneCarts.ts";
-import { HOPPER_RECT } from "./OreLines.ts";
 import { floorHeight } from "./Cave.ts";
 import { clampWalk, plugSpot } from "./Zones.ts";
 import { state } from "../core/GameState.ts";
@@ -378,7 +377,6 @@ const BLOCKS = [
     { x0: EXTR_X - 1.7, x1: EXTR_X + 1.8, z0: RAIL_Z - 1.5, z1: RAIL_Z + 1.5 },  // extracteur
     // wagonnets de galerie (on ne passe pas à travers)
     ...zcarts.map(c => ({ x0: c.pos.x - 0.85, x1: c.pos.x + 0.85, z0: c.pos.z - 0.85, z1: c.pos.z + 0.85 })),
-    HOPPER_RECT,                                     // trémie du quai (scene/OreLines.ts)
 ];
 interface Spot { x: number; z: number; look: [number, number]; anim: Anim }
 function spotFor(kind: ActKind, id: number): Spot {
