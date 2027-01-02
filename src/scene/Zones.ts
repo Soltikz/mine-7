@@ -184,15 +184,23 @@ function buildPlug(z: ZoneDef): void {
     lumpWall(root, p.axis, p.axis === "x" ? p.z : p.x, a, b, 1.5);
     // planche de repérage avec le panneau de dynamitage, côté galerie ouverte
     const toward = p.axis === "x" ? [0, Math.sign(p.stand[1] - p.z)] : [Math.sign(p.stand[0] - p.x), 0];
-    // la planche est plaquée contre la paroi, juste à côté du passage bouché (4,3 m du centre : le trou fait 7,2 m de large)
-    // et à 1,35 m de l'axe du mur (les blocs de roche avancent jusqu'à 1,2 m) : avant, elle flottait au milieu de la galerie
+    // 2,8 m devant l'éboulis (ses blocs avancent jusqu'à 2,3-2,7 m) et 1,7 m sur le côté : bien visible en arrivant.
+    // La planche est appuyée contre les blocs de l'éboulis et tenue par deux piquets plantés dans le sol :
+    // avant, son bas restait à 50 cm du sol sans rien pour la tenir, elle avait l'air de flotter.
     const side = p.axis === "x" ? [1, 0] : [0, 1];
-    const bx = p.x + toward[0] * 1.35 + side[0] * 4.3, bz = p.z + toward[1] * 1.35 + side[1] * 4.3;
+    const bx = p.x + toward[0] * 2.8 + side[0] * 1.7, bz = p.z + toward[1] * 2.8 + side[1] * 1.7;
     const board = new TransformNode("plugMark", scene);
     board.parent = root;
     board.position.set(bx, floorHeight(bx, bz) + 1.15, bz);            // assez bas pour passer sous les stalactites
     board.rotation.y = p.axis === "x" ? 0 : Math.PI / 2;
     const bd = box("board", 1.0, 1.3, 0.07, markMat, 0, 0, 0, board); bd.isPickable = false;
+    const front = toward[0] + toward[1];                 // +1 ou -1 : de quel côté de la planche est la galerie
+    board.rotation.x = -front * 0.2;                     // le haut penche vers l'éboulis : la planche s'y appuie
+    // deux piquets de bois, du bas de la planche jusque dans le sol
+    for (const sx of [-0.38, 0.38]) {
+        const stake = box("boardStake", 0.08, 0.75, 0.08, woodDarkMat, sx, -0.95, -0.06 * front, board);
+        stake.isPickable = false;
+    }
     // le panneau peint, sur la face de la planche tournée vers la galerie
     const sign = MeshBuilder.CreatePlane("blastSign", { width: 0.94, height: 1.21 }, scene);
     const tex = new DynamicTexture("blastSign" + z.id, { width: 256, height: 330 }, scene, true);
@@ -201,7 +209,6 @@ function buildPlug(z: ZoneDef): void {
     sign.material = sm;
     sign.parent = board; sign.isPickable = false;
     glow.addExcludedMesh(sign);                          // (sans halo : le texte reste lisible)
-    const front = toward[0] + toward[1];                 // +1 ou -1 : de quel côté de la planche est la galerie
     sign.position.z = 0.045 * front;
     sign.rotation.y = front > 0 ? Math.PI : 0;           // un plan se voit de face côté -z : on le retourne si besoin
     const marks: Mesh[] = [sign];

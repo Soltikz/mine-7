@@ -1,6 +1,6 @@
 import { bus } from "../core/EventBus.ts";
 
-/* Grands messages au centre de l'écran, pour ce que le joueur ne doit pas rater
+/* Annonces (carte en bas à droite de l'écran), pour ce que le joueur ne doit pas rater
    (lettre reçue, dynamite livrée, sac plein, inspection…). Les petits messages de droite (toasts)
    restent pour le reste. Un seul grand message à la fois : les suivants attendent leur tour.
    Chaque message a un titre en gros et, en dessous, une phrase d'explication. */
@@ -20,12 +20,20 @@ let busy = false;
 const shownAt = new Map<string, number>();
 const SAME_GAP = 20000, MAX_QUEUE = 2;
 
-/** Affiche un grand message. kind : "info" (or), "warn" (rouge), "mail" (papier). dur : secondes à l'écran.
+/** Affiche un grand message. kind : "info" (or), "warn" (rouge), "mail" (papier), "tip" (petit rappel dans le coin). dur : secondes à l'écran.
     Pour ne pas gêner le joueur, un simple « info » devient un petit message dans le coin (toast),
     sauf si big = true (premier Plan, nouvelle galerie, achat présenté, où poser la dynamite…). */
 export function notice(t: string, s = "", kind = "info", dur = 3.6, big = false): void {
-    if (kind === "info" && !big) { bus.emit("TOAST", s && s.length < 90 ? `${t} : ${s}` : t); return; }
     const now = performance.now();
+    // « tip » : simple rappel (sac plein, sac vide, convoi absent…) → petit message dans le coin, au plus une fois toutes les 20 s.
+    // Avant, ces rappels s'affichaient en grand au milieu de l'écran et revenaient sans cesse.
+    if (kind === "tip") {
+        if (now - (shownAt.get(t) ?? -1e9) < SAME_GAP) return;
+        shownAt.set(t, now);
+        bus.emit("TOAST", t);
+        return;
+    }
+    if (kind === "info" && !big) { bus.emit("TOAST", s && s.length < 90 ? `${t} : ${s}` : t); return; }
     if (now - (shownAt.get(t) ?? -1e9) < SAME_GAP) return;
     if (queue.some(q => q.t === t)) return;
     shownAt.set(t, now);

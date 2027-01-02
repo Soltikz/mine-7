@@ -130,6 +130,8 @@ function load(): State {
     return fresh();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* quota */ } };
+/** Sauvegarde tout de suite (bouton « Sauvegarder et quitter » du menu de pause). */
+export const saveNow = (): void => { if (!state.ending) save(); };
 export function resetGame(): void {
     state = fresh();
     try { localStorage.removeItem(KEY); } catch { /* ignore */ }

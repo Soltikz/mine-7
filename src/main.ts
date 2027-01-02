@@ -8,7 +8,7 @@ import { forceInspection, updateInspection } from "./gameplay/Inspection.ts";
 import { hideoutId, stoveBurn, stoveId, trapId, updateStoryProps } from "./scene/StoryProps.ts";
 import { camera, canvas, engine, highlight, scene } from "./scene/MineScene.ts";
 import { bookMesh, letterMesh, miningBurst, RAIL_Z, EXTR_X } from "./scene/EnvironmentBuilder.ts";
-import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield, regrowLeft, isUranium } from "./scene/Nodes.ts";
+import { hitNode, nodes, updateNodes, nodeDepleted, ZONE_RICH, nodeYield, isUranium } from "./scene/Nodes.ts";
 import { updateExtractor } from "./scene/Extractor.ts";
 import { updateTram } from "./scene/Tram.ts";
 import { updateRats } from "./scene/Rats.ts";
@@ -77,10 +77,10 @@ function pickAct(x: number, y: number): { act: string; point: Vector3 | null; id
 function interact(act: string, point: Vector3 | null, id: number): void {
     if (state.ending) return;
     // le convoi est parti : on ne peut rien y déposer, on le dit au joueur
-    if (act === "cart" && cartState() !== "IDLE_LOADING") { notice("Le convoi n'est pas à quai", "Attendez qu'il revienne pour déposer votre minerai.", "warn"); return; }
+    if (act === "cart" && cartState() !== "IDLE_LOADING") { notice("Le convoi n'est pas à quai", "", "tip"); return; }
     if (act === "seat" && state.riding) { toggleRide(); return; }
     // gisement épuisé : on le dit (avant, rien ne se passait et le joueur croyait être trop loin)
-    if (act === "node" && nodeDepleted(id)) { notice("Gisement épuisé", `Il repousse dans ${Math.ceil(regrowLeft(id))} s. Piochez un autre gisement en attendant.`, "info", 2.5); return; }
+    if (act === "node" && nodeDepleted(id)) { notice("Gisement épuisé : piochez-en un autre", "", "tip"); return; }
     // le mineur doit être assez près ; l'action se déclenche pendant son geste
     goAct(act as ActKind, point, id);
 }
@@ -112,14 +112,14 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     if (act === "zcart") {
         const n = fillZcart(id);
         if (n > 0) { oreDrop(n); floatAt(zcartPos(id).add(new Vector3(0, 1.5, 0)), "+" + n, "ore"); }
-        else if (state.pack < 1) notice("Sac à dos vide", "Piochez d'abord du minerai, puis videz-le ici.", "info", 2.5);
-        else if (zcartFull(id)) notice("Wagonnet plein", "Attendez que la benne suspendue vienne le vider.", "warn", 3.5);
+        else if (state.pack < 1) notice("Sac à dos vide", "", "tip");
+        else if (zcartFull(id)) notice("Wagonnet plein : la benne va le vider", "", "tip");
         return false;
     }
     if (act === "node") {
         const n = nodes[id];
         const room = state.packCap - state.pack;
-        if (room < 1) { notice("Sac à dos plein", "Videz-le dans le wagon à quai ou dans un wagonnet de galerie (clic ou E).", "warn"); bus.emit("PACK_FULL"); return false; }
+        if (room < 1) { notice("Sac à dos plein : videz-le dans un wagon", "", "tip"); bus.emit("PACK_FULL"); return false; }
         // les zones profondes rapportent plus par coup (ZONE_RICH : ×1 à ×2,5)
         // minerai pauvre (gris) : moitié moins par coup (nodeYield), mais au moins 1
         const got = hitNode(id, Math.min(Math.max(1, Math.round(state.clickPower * ZONE_RICH[n.zone] * nodeYield(id))), room));
@@ -143,9 +143,9 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
         const n = depositPack();
         if (n > 0) { oreDrop(n); floatAt(new Vector3(cartX(), 1.6, RAIL_Z), "+" + n, "ore"); }
         // dépôt refusé : on explique pourquoi (avant, rien ne se passait et le joueur croyait à un bug)
-        else if (n === 0) notice("Sac à dos vide", "Piochez d'abord du minerai dans la roche.", "warn");
-        else if (state.cartBusy) notice("Le convoi est en route", "Attendez qu'il revienne à quai.", "warn");
-        else if (state.lv.signal < 1) notice("Wagons pleins", "Tirez le levier pour envoyer le convoi au Parti.", "warn");
+        else if (n === 0) notice("Sac à dos vide", "", "tip");
+        else if (state.cartBusy) notice("Le convoi est en route", "", "tip");
+        else if (state.lv.signal < 1) notice("Wagons pleins : tirez le levier", "", "tip");
         return false;
     }
     // extracteur en panne : un clic = un coup de clé ; sinon on vide sa trémie dans le sac
@@ -200,7 +200,7 @@ function nearZcart(): number {
     return c ? c.zone : -1;
 }
 function mineNode(id: number): void {
-    if (state.pack >= state.packCap) { notice("Sac à dos plein", "Videz-le dans le wagon à quai ou dans un wagonnet de galerie (clic ou E).", "warn"); bus.emit("PACK_FULL"); return; }
+    if (state.pack >= state.packCap) { notice("Sac à dos plein : videz-le dans un wagon", "", "tip"); bus.emit("PACK_FULL"); return; }
     interact("node", null, id);
 }
 function holdMining(dt: number): void {
@@ -239,10 +239,14 @@ canvas.addEventListener("pointermove", (e) => {
 window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; });
 window.addEventListener("blur", () => { spaceHeld = false; holdNode = -1; });
 // (le bouton « Registre » a été retiré de l'interface : le registre s'ouvre en cliquant le livre rouge sur le bureau)
+/** La touche « lettre » pressée, d'après la lettre tapée (e.key) et non la position de la touche (e.code) :
+    sur un clavier AZERTY, la touche M est à la place du « ; » du QWERTY, et e.code valait « Semicolon ». */
+const isLetter = (e: KeyboardEvent, l: string): boolean =>
+    e.key.length === 1 ? e.key.toLowerCase() === l : e.code === "Key" + l.toUpperCase();
 window.addEventListener("keydown", (e) => {
     if (introActive() || endingActive()) return;
     // Échap / P : ferme d'abord une fenêtre ouverte ; sinon, met le jeu en pause (ou le relance)
-    if (e.code === "Escape" || e.code === "KeyP") {
+    if (e.code === "Escape" || isLetter(e, "p")) {
         if (mapOpen()) { toggleMap(false); return; }
         if (modalMode() !== "none" || bookOpen()) { closeBook(); closeModal(); }
         else setPause(!paused());
@@ -258,10 +262,10 @@ window.addEventListener("keydown", (e) => {
         else goAct("lever", null);
     }
     // M : carte de la mine (galeries, éboulis à dynamiter, position du mineur)
-    else if (e.code === "KeyM") toggleMap();
-    else if (e.code === "KeyB") { if (bookOpen()) closeBook(); else openBook(); }
+    else if (isLetter(e, "m")) toggleMap();
+    else if (isLetter(e, "b")) { if (bookOpen()) closeBook(); else openBook(); }
     // E : à côté du convoi, vide le sac dans le wagon ; à côté de l'extracteur, prend son minerai ; sinon lit le courrier
-    else if (e.code === "KeyE" && modalMode() === "none" && !bookOpen()) {
+    else if (isLetter(e, "e") && modalMode() === "none" && !bookOpen()) {
         const near = nearConvoy(), zc = nearZcart();
         if (zc >= 0 && state.pack >= 1) interact("zcart", zcartPos(zc), zc);
         else if (near && state.pack >= 1) interact("cart", near, 0);
@@ -269,7 +273,7 @@ window.addEventListener("keydown", (e) => {
         else if (currentLetter()) openLetter();   // le courrier se lit de n'importe où
         else if (near) interact("cart", near, 0); // sac vide : le message « sac à dos vide » l'explique
     }
-    else if (e.code === "KeyF") toggleRide();
+    else if (isLetter(e, "f")) toggleRide();
 });
 
 /* Petites explications données une seule fois, quand le joueur découvre quelque chose

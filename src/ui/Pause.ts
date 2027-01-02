@@ -1,6 +1,6 @@
 import { INTRO_TEXTS as T } from "./IntroTexts.ts";
 import { bus } from "../core/EventBus.ts";
-import { state } from "../core/GameState.ts";
+import { saveNow, state } from "../core/GameState.ts";
 import { PLAN_COUNT } from "../gameplay/Plan.ts";
 import { HIDDEN_ORDER, KEEPSAKES } from "../data/ExtraTexts.ts";
 import { setVoiceVolume } from "./Voice.ts";
@@ -13,7 +13,8 @@ import { setSoundVolume } from "./IntroSound.ts";
    - Situation : où en est la partie (Plan, roubles, convoi, souvenirs trouvés…) ;
    - Commandes : les touches du jeu ;
    - Lexique : les mots du jeu ;
-   - Réglages : le volume des voix et des sons (gardé d'une partie à l'autre). */
+   - Réglages : le volume des voix et des sons (gardé d'une partie à l'autre) ;
+   - tout en bas, « Sauvegarder et quitter » ramène à l'écran titre. */
 
 const el = document.createElement("div");
 el.id = "pause";
@@ -32,6 +33,7 @@ el.innerHTML = `
         <button data-tab="keys">Commandes</button>
         <button data-tab="lex">Lexique</button>
         <button data-tab="opts">Réglages</button>
+        <button class="p-quit">Sauvegarder et quitter</button>
       </nav>
       <section class="p-panel" data-panel="state"></section>
       <section class="p-panel" data-panel="keys" hidden></section>
@@ -118,4 +120,7 @@ export function setPause(v: boolean): void {
     if (v) fillState();
 }
 el.querySelector(".p-resume")!.addEventListener("click", () => setPause(false));
+// quitter : on sauvegarde la partie puis on recharge la page, ce qui ramène à l'écran titre
+// (le bouton « Continuer » y reprend la partie là où on l'a laissée)
+el.querySelector(".p-quit")!.addEventListener("click", () => { saveNow(); location.reload(); });
 bus.on("RESET", () => setPause(false));

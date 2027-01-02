@@ -455,11 +455,8 @@ export function goAct(kind: ActKind, point: Vector3 | null, id = 0): void {
         tx = point.x + cl(root.position.x - point.x, 0.9);
         tz = point.z + cl(root.position.z - point.z, 0.7);
     }
-    // trop loin : rien ne se passe, mais on le dit au joueur (sauf pour les gisements, où on voit bien qu'il faut s'approcher)
-    if (Math.hypot(root.position.x - tx, root.position.z - tz) > REACH) {
-        if (kind !== "node") bus.emit("NOTICE", { t: "Trop loin", s: "Approchez-vous davantage pour faire cette action.", kind: "warn" });
-        return;
-    }
+    // trop loin : rien ne se passe (plus de grand message « Trop loin » : il revenait sans arrêt et gênait le joueur)
+    if (Math.hypot(root.position.x - tx, root.position.z - tz) > REACH) return;
     startAnim(kind, point, id, tx, tz);
 }
 /** Le mineur est en plein geste (coup de pioche, levier…). Sert à enchaîner les coups quand on reste appuyé. */

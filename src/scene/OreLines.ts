@@ -33,7 +33,7 @@ const POUR = 6;               // minerais versés par seconde dans le convoi
 const SPUR_Z = RAIL_Z + 0.45;
 const SPUR: [number, number][] = [[-3.6, -1.2], [-3.6, SPUR_Z], [X_LOAD + 0.35, SPUR_Z]];
 /** Tracés des rails, vus de dessus (x, z), du wagonnet de la galerie jusqu'au-dessus du premier wagon du convoi. */
-const ROUTES: Record<number, [number, number][]> = {
+export const ROUTES: Record<number, [number, number][]> = {
     1: [[-5.8, -7.8], [-6.3, -7.0], [-6.3, -1.2], ...SPUR],
     2: [[-22.8, -7.8], [-22.8, -3.2], [-6.8, -3.2], [-6.8, -1.2], ...SPUR],
     4: [[-36.2, -7.8], [-26.5, -7.8], [-26.5, -2.6], [-7.3, -2.6], [-7.3, -1.2], ...SPUR],
