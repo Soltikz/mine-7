@@ -243,6 +243,8 @@ bus.on("EXTRACTOR_LOAD", () => {
 export const locks = { convoy: false };
 
 export function dispatch(): boolean {
+    // la draisine de l'inspecteur est sur la voie : on dit pourquoi le levier ne répond pas
+    if (!state.ending && locks.convoy && state.currentOre >= 1) bus.emit("NOTICE", { t: "Voie occupée par la draisine de l'inspecteur", kind: "tip" });
     if (state.ending || state.cartBusy || locks.convoy) return false;
     if (state.riding) { return false; }
     if (state.currentOre < 1) { return false; }

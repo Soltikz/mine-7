@@ -37,7 +37,7 @@ export const INTRO_TEXTS = {
         ["Le Parti", "Le Parti communiste, qui dirige l'URSS. C'est votre patron : il fixe les quotas, paie, récompense… et punit."],
         ["Le Plan", "Le quota de minerai que le Parti exige, avec une date limite. Il est affiché en haut de l'écran (et sur l'affiche ПЛАН près du bureau). 8 Plans en tout ; 3 Plans ratés = arrestation."],
         ["La suspicion", "Ce que le Parti pense de vous. Elle monte quand vous désobéissez ou aidez l'opposition. Trop haute : vous êtes arrêté."],
-        ["L'inspection", "Une sirène retentit : l'inspecteur descend dans 30 secondes. Avant qu'il arrive, brûlez les lettres secrètes au poêle et refermez la planque (les planches du tunnel secret, près de la sortie)."],
+        ["L'inspection", "Une sirène retentit : l'inspecteur descend dans 30 secondes. Avant qu'il arrive, brûlez les lettres secrètes au poêle et refermez la planque (les planches du tunnel secret, près de la sortie). Pendant qu'il fouille le bureau, une dizaine de secondes, vous êtes au garde-à-vous : ensuite, vous pouvez retravailler."],
         ["La dynamite", "Le Parti en envoie quand vous livrez beaucoup. Elle va directement dans votre stock. Suivez la colonne de lumière rouge jusqu'au panneau « dynamite ici » et cliquez dessus pour faire sauter l'éboulis."],
         ["Les panneaux « dynamite ici »", "Ils marquent les éboulis qui bloquent des galeries plus profondes. Derrière : des gisements plus riches et de nouveaux achats au registre."],
         ["Le registre", "Le livre rouge sur le bureau (touche B). On y achète le matériel : pioche, sac, wagons, machines…"],

@@ -24,8 +24,10 @@ import { notice } from "../ui/Notice.ts";
    - rien à signaler : un peu moins de suspicion.
    La draisine (scene/Draisine.ts) roule sur la voie du convoi : si le convoi n'est pas à quai, l'inspecteur attend
    son retour devant la porte ; pendant la visite, le convoi ne peut pas partir.
-   Pendant toute la visite, le contremaître est au garde-à-vous : droit, sans outil, il suit l'inspecteur du regard ;
-   il ne peut plus bouger ni piocher, et le chrono du Plan est suspendu (Plan.ts regarde inspectionPhase()).
+   Jusqu'à la fin de la fouille (une dizaine de secondes), le contremaître est au garde-à-vous : droit, sans outil,
+   il ne peut ni bouger ni piocher, et la caméra filme l'inspecteur (ui/InspectionView.ts). Ensuite il retravaille
+   pendant que l'inspecteur finit sa tournée. Le chrono du Plan attend toute la visite, puisque la voie est occupée
+   (Plan.ts regarde inspectionPhase()).
    Les inspections surprises sont plus fréquentes quand la suspicion monte ; cacher un opposant en attire une. */
 
 type Phase = "idle" | "warn" | "visit";
@@ -46,6 +48,7 @@ const DESK = { x: -3.6, z: -1.9 };               // devant le bureau (poêle, af
 interface Leg { a: { x: number; z: number }; b: { x: number; z: number }; dur: number; walk: boolean; look?: [number, number]; search?: boolean }
 let tour: Leg[] = [];
 let tourDur = 0;
+let holdEnd = 0;            // instant de la visite où la fouille se termine : le joueur reprend la main
 
 /** Prépare la tournée : le bureau (fouille), puis la galerie principale jusqu'à l'extracteur, avec un crochet
     dans chaque galerie déjà rouverte, et retour à la draisine.
@@ -72,10 +75,19 @@ function buildTour(): void {
         if (q.pause) tour.push({ a: q.p, b: q.p, dur: q.pause, walk: false, look: q.look, search: q.search });
         cur = q.p;
     }
-    for (const l of tour) tourDur += l.dur;
+    for (const l of tour) { tourDur += l.dur; if (l.search) holdEnd = RIDE + STEP + tourDur; }
 }
 
 export const inspectionPhase = (): Phase => phase;
+/** Le mineur est au garde-à-vous : de l'arrivée de l'inspecteur jusqu'à la fin de la fouille. */
+export const inspectionHold = (): boolean => phase === "visit" && t < holdEnd;
+/** Secondes de garde-à-vous restantes. */
+export const holdLeft = (): number => holdEnd - t;
+/** Où est l'inspecteur (pour la caméra) ; riding : il est encore sur sa draisine. */
+export const inspectorAt = (): { x: number; y: number; z: number; riding: boolean } => {
+    const p = inspectorP.root.position;
+    return { x: p.x, y: p.y, z: p.z, riding: t < RIDE + STEP };
+};
 
 /** Prochaine inspection surprise : plus la suspicion est haute, plus elle arrive tôt. */
 function schedule(): void { next = Math.max(150, 330 - 2.2 * state.stateSuspicion) + Math.random() * 90; }
@@ -125,7 +137,7 @@ function search(): void {
         notice("L'inspecteur a trouvé quelque chose", `${found.join(" et ")} : confisqué et noté dans votre dossier (+suspicion).`, "warn", 5);
     } else {
         applyEffects({ suspicion: -4 });
-        notice("Rien à signaler", "L'inspecteur repart. Le Parti vous fait un peu plus confiance.", "info");
+        notice("Rien à signaler", "Le Parti vous fait un peu plus confiance.", "info");
     }
 }
 
@@ -151,7 +163,7 @@ export function updateInspection(dt: number): void {
                 buildTour();
                 bus.emit("INSPECTION_VISIT");        // (la radio du bureau écoute : station interdite ?)
                 locks.convoy = true;                 // la draisine est sur la voie : le convoi ne part pas
-                notice("Garde-à-vous !", "L'inspecteur du Parti arrive en draisine et va faire le tour de la mine. Restez immobile : le travail (et le chrono du Plan) reprendra après sa visite.", "warn", 5);
+                // (pas de message : le bandeau « Inspection en cours » reste affiché tant qu'on ne peut pas bouger)
             }
         }
         return;
@@ -190,10 +202,10 @@ function railVisit(): void {
         else {
             // à l'arrêt : il regarde autour de lui (le bureau, une galerie, l'extracteur)
             const lk = L.look ?? [x, z - 1];
-            ry = Math.atan2(lk[0] - x, lk[1] - z) + 0.35 * Math.sin(t * 1.3);
+            ry = Math.atan2(lk[0] - x, lk[1] - z) + (L.search ? 1.0 * Math.sin(t * 2.2) : 0.35 * Math.sin(t * 1.3));   // (pendant la fouille, il regarde partout)
             if (L.search && !checked) { checked = true; search(); if (state.ending) return; }
         }
     }
     placePerson(inspectorP, true, x, y, z, ry, walking);
-    setAttention([x, z]);
+    setAttention(inspectionHold() ? [x, z] : null);
 }

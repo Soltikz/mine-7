@@ -198,6 +198,14 @@ body.intro #hud, body.intro #tuto { opacity: 0; }
   padding: 10px 16px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.7); transition: opacity .35s, transform .35s; }
 #notice.in { opacity: 1; transform: translateX(0); }
 #notice[hidden] { display: none; }
+/* bandeau d'inspection, en haut au centre : on ne peut pas bouger, et voilà pour combien de temps */
+#inspection { position: fixed; top: 150px; left: 50%; width: max-content; transform: translateX(-50%); z-index: 6; pointer-events: none; text-align: center;
+  padding: 10px 24px 12px; background: rgba(20,12,8,.9); border-top: 4px solid var(--red); max-width: 80vw; }
+#inspection[hidden] { display: none; }
+#inspection b { display: block; font: 24px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #ff7a62; }
+#inspection span { display: block; margin-top: 3px; font: 15px Georgia, serif; color: #e8dcc0; }
+#inspection.small { padding: 5px 14px 7px; border-top-color: var(--gold); border-top-width: 2px; }
+#inspection.small b { font-size: 14px; color: #f0d38a; } #inspection.small span { font-size: 12px; margin-top: 1px; }
 #notice b { display: block; font: 19px Impact, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: #f0d38a; }
 #notice span { display: block; margin-top: 4px; font: 14px Georgia, serif; color: #e8dcc0; }
 #notice.warn { border-left-color: var(--red); } #notice.warn b { color: #ff7a62; }

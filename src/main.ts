@@ -29,6 +29,7 @@ import { updateCamera } from "./scene/FollowCamera.ts";
 import { acting, alight, atAttention, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
 import { paused, setPause } from "./ui/Pause.ts";
 import { notice } from "./ui/Notice.ts";
+import { updateInspectionView } from "./ui/InspectionView.ts";
 import { showcaseActive, showcaseArrival, updateShowcase } from "./ui/Showcase.ts";
 import { updateThoughts } from "./ui/Thoughts.ts";
 import { bus } from "./core/EventBus.ts";
@@ -336,7 +337,7 @@ function frame(dt: number): void {
     updateTram(dt);
     updateModels(dt, t);
     setPackFill(state.pack / state.packCap);
-    updateCamera(dt);
+    if (!updateInspectionView(dt)) updateCamera(dt);      // (au garde-à-vous, la caméra filme l'inspecteur)
     updateLights(t, dt);
     updateTutorial(dt);
     // (registre ou lettre ouverts : on ne passe pas ici, le jeu est en pause, voir plus haut)
