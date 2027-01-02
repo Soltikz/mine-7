@@ -5,7 +5,7 @@ import { floorHeight } from "./Cave.ts";
 import { makeWorker, play, type Person } from "./People.ts";
 import { nodes, nodeDepleted } from "./Nodes.ts";
 import { charPos } from "./Character.ts";
-import { cartState } from "./CartController.ts";
+import { cartState, holdDoor } from "./CartController.ts";
 import { DECK_Y, DRAISINE_OUT, DRAISINE_STOP, draisineSpot, placeDraisine } from "./Draisine.ts";
 import { inspectionPhase } from "../gameplay/Inspection.ts";
 import { state } from "../core/GameState.ts";
@@ -72,6 +72,8 @@ function hire(viaDraisine: boolean): void {
     w.p.root.setEnabled(true);
     if (viaDraisine) trip = 0;
 }
+/** Position du dernier ouvrier engagé (la caméra filme son arrivée, voir ui/Showcase.ts). */
+export const lastWorkerPos = (): { x: number; z: number } => workers[workers.length - 1] ?? { x: DRAISINE_STOP, z: -0.3 };
 /** Nombre d'ouvriers à montrer, d'après le niveau de la brigade. */
 const wanted = (): number => Math.min(MAX_SHOWN, state.lv.brigade);
 // partie chargée avec une brigade déjà engagée : les ouvriers sont déjà au travail
@@ -87,8 +89,9 @@ export function updateBrigade(dt: number): void {
     // voyage de la draisine (indépendant de l'ouvrier, qui en descend en route)
     if (trip >= 0) {
         trip += dt;
-        if (trip >= 8.8) { trip = -1; if (inspectionPhase() === "idle") placeDraisine(false); }
-        else if (inspectionPhase() === "idle") placeDraisine(true, tripX(trip));
+        // la porte reste levée pendant tout le voyage (sinon la draisine passait à travers)
+        if (trip >= 8.8) { trip = -1; if (inspectionPhase() === "idle") placeDraisine(false); if (inspectionPhase() !== "visit") holdDoor(false); }
+        else if (inspectionPhase() === "idle") { holdDoor(true); placeDraisine(true, tripX(trip)); }
     }
     for (const w of workers) {
         if (!w.tool) giveTool(w);
@@ -146,4 +149,4 @@ export function updateBrigade(dt: number): void {
         w.p.root.rotation.y = Math.atan2(dx, dz);
     }
 }
-bus.on("RESET", () => { for (const w of workers) w.p.root.setEnabled(false); workers.length = 0; });
+bus.on("RESET", () => { for (const w of workers) w.p.root.setEnabled(false); workers.length = 0; if (trip >= 0) { trip = -1; holdDoor(false); placeDraisine(false); } });

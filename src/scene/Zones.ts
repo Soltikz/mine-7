@@ -1,7 +1,7 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, ParticleSystem, TransformNode, Vector3, Color4 } from "@babylonjs/core";
 import { glow, highlight, scene } from "./MineScene.ts";
 import { MINE } from "./Layout.ts";
-import { ceilingHeight, floorHeight, rockLump } from "./Cave.ts";
+import { ceilingHeight, floorHeight, rockLump, TUN } from "./Cave.ts";
 import { caveRockDark } from "./Textures.ts";
 import { standLamp } from "./Props.ts";
 import { box, mat, redMat, woodDarkMat } from "./EnvironmentBuilder.ts";
@@ -51,6 +51,9 @@ function connector(p: Plug, across: number, along: number): Rect {
 }
 function walkRects(loose: boolean): Rect[] {
     const out: Rect[] = [];
+    // la tranchée qui mène au tunnel secret (creusée dans la paroi du fond, Cave.ts)
+    const w = loose ? 0.9 : 0.5;
+    out.push({ x0: TUN.x - w, x1: TUN.x + w, z0: 6, z1: TUN.z - (loose ? 0.2 : 0.6) });
     for (const z of ZONES) {
         if (!zoneOpen(z.id)) continue;
         out.push(shrink(z.rect, loose ? 1.0 : 1.55, loose ? 0.3 : 0.8));

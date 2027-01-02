@@ -1,8 +1,7 @@
 import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, TransformNode, Vector3, type Mesh } from "@babylonjs/core";
 import { glow, scene } from "./MineScene.ts";
 import { box, cyl, darkIronMat, mat, oreMat, redMat, woodDarkMat, woodMat, miningBurst } from "./EnvironmentBuilder.ts";
-import { floorHeight, rockLump } from "./Cave.ts";
-import { caveRock } from "./Textures.ts";
+import { floorHeight, rockLump, TUN } from "./Cave.ts";
 import { addPropSpot, movePropSpot } from "./Character.ts";
 import { oreWagonRoot } from "./CartController.ts";
 import { state } from "../core/GameState.ts";
@@ -230,21 +229,20 @@ let fireBoost = 0;
    Dans le coin nord-est de la galerie principale, près de la sortie, un vieux tunnel abandonné part dans la roche :
    c'est par là que passent les gens du réseau d'opposition. C'est pour cela qu'on y dépose le minerai détourné,
    la dynamite, et qu'on y cache l'homme recherché : ils viennent les chercher par le tunnel.
-   - un éperon de roche (blocs empilés) avance contre la paroi ; au milieu, l'entrée du tunnel, boisée de rondins ;
+   - l'entrée du tunnel est creusée dans la paroi du fond elle-même (Cave.ts, TUN), boisée de rondins ;
    - derrière les planches, le tunnel s'enfonce sur 2,4 m : sol de planches, cadres de bois, lanterne au fond,
      puis le noir ; un petit chariot à bras reçoit le minerai, la caisse de dynamite est posée à côté ;
    - les planches glissent sur le côté à l'ouverture (clic ou E).
    Avant, la planque était un simple cadre planté au bord du quai, coincé entre un poteau et la voie.
    Repère local : l'entrée regarde vers -z (la galerie), le tunnel s'enfonce vers +z local… retourné de 180° (rotation.y = π)
    pour que le tunnel parte vers le nord, dans la roche. */
-export const HIDE = { x: 1.0, z: 7.5 };
+export const HIDE = { x: TUN.x, z: TUN.z };
 export const hideoutId = addPropSpot(HIDE.x, HIDE.z - 0.5);
 const hideRoot = new TransformNode("hideout", scene);
 hideRoot.position.set(HIDE.x, at(HIDE.x, HIDE.z), HIDE.z);
 hideRoot.rotation.y = Math.PI;                       // (local -z = vers le nord : le tunnel part dans la roche)
 const darkMat = mat("hideHole", "#050404", {});
 darkMat.disableLighting = true;
-const tunnelRock = mat("tunnelRock", "#2a2420", { spec: 0 });
 const DEPTH = 2.4;                                   // profondeur visible du tunnel
 {
     // le fond : le noir, là où le tunnel continue
@@ -252,9 +250,8 @@ const DEPTH = 2.4;                                   // profondeur visible du tu
     hole.material = darkMat; hole.parent = hideRoot;
     hole.position.set(0, 0.95, -DEPTH); hole.rotation.y = Math.PI;
     hole.metadata = { act: "prop", id: hideoutId };
-    // parois, plafond et sol du tunnel (de plus en plus sombres vers le fond grâce à la lumière de la mine)
-    for (const sx of [-1, 1]) box("tunnelWall", 0.12, 1.95, DEPTH, tunnelRock, sx * 0.78, 0.97, -DEPTH / 2, hideRoot);
-    box("tunnelRoof", 1.7, 0.12, DEPTH, tunnelRock, 0, 1.96, -DEPTH / 2, hideRoot);
+    // les parois et le plafond du tunnel sont ceux de la paroi de la grotte, creusée à cet endroit (Cave.ts) ;
+    // ici, seulement un plancher de planches
     box("tunnelFloor", 1.5, 0.04, DEPTH, woodDarkMat, 0, 0.02, -DEPTH / 2, hideRoot);
     // cadres de bois tous les 0,8 m (le premier fait l'encadrement de l'entrée)
     for (let k = 0; k < 3; k++) {
@@ -267,20 +264,6 @@ const DEPTH = 2.4;                                   // profondeur visible du tu
     const lamp = MeshBuilder.CreateSphere("tunnelLamp", { diameter: 0.1, segments: 8 }, scene);
     lamp.material = mat("tunnelLamp", "#ffb050", { emissive: new Color3(1, 0.6, 0.25) });
     lamp.parent = hideRoot; lamp.position.set(0.45, 1.55, -DEPTH + 0.3);
-    // l'éperon de roche autour de l'entrée : des blocs empilés sur les côtés et au-dessus
-    for (let i = 0; i < 14; i++) {
-        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
-        const l = rockLump(0.55 + (i % 3) * 0.12, 2, 700 + i, 0.85);
-        l.material = caveRock; l.parent = hideRoot;                    // (même roche texturée que les parois)
-        l.position.set(side * (1.25 + (i % 3) * 0.15), 0.3 + (row % 4) * 0.55, -0.5 - Math.floor(row / 4) * 1.1);
-        l.isPickable = false;
-    }
-    for (let i = 0; i < 4; i++) {
-        const l = rockLump(0.6, 2, 730 + i, 0.8);
-        l.material = caveRock; l.parent = hideRoot;                    // (même roche texturée que les parois)
-        l.position.set(-0.9 + i * 0.6, 2.35, -0.6 - (i % 2) * 0.7);
-        l.isPickable = false;
-    }
     hideRoot.getChildMeshes().forEach(m => { if (!m.metadata) m.isPickable = false; });
 }
 // les planches qui ferment l'entrée (elles glissent sur le côté à l'ouverture)

@@ -29,7 +29,7 @@ import { updateCamera } from "./scene/FollowCamera.ts";
 import { acting, alight, atAttention, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
 import { paused, setPause } from "./ui/Pause.ts";
 import { notice } from "./ui/Notice.ts";
-import { showcaseActive, updateShowcase } from "./ui/Showcase.ts";
+import { showcaseActive, showcaseArrival, updateShowcase } from "./ui/Showcase.ts";
 import { updateThoughts } from "./ui/Thoughts.ts";
 import { bus } from "./core/EventBus.ts";
 import { setPower, updateLights } from "./scene/LightingFX.ts";
@@ -118,7 +118,7 @@ function doAct(act: string, point: Vector3 | null, id: number): boolean {
     }
     if (act === "node") {
         const n = nodes[id];
-        const room = state.packCap - state.pack;
+        const room = Math.floor(state.packCap - state.pack);
         if (room < 1) { notice("Sac à dos plein : videz-le dans un wagon", "", "tip"); bus.emit("PACK_FULL"); return false; }
         // les zones profondes rapportent plus par coup (ZONE_RICH : ×1 à ×2,5)
         // minerai pauvre (gris) : moitié moins par coup (nodeYield), mais au moins 1
@@ -312,7 +312,12 @@ function frame(dt: number): void {
     // ait le temps de lire et de choisir ; seuls les lumières et le décor animé continuent, et le HUD suit les achats
     if (bookOpen() || modalMode() !== "none") { updateModels(dt, t); updateLights(t, dt); updateHUD(); return; }
     // présentation d'un achat : la caméra montre la machine, le décor s'anime, le reste du jeu attend
-    if (showcaseActive()) { updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateModels(dt, t); updateLights(t, dt); updateCart(0); updateHUD(); return; }
+    // (l'extracteur de galerie doit tourner à l'image ; et quand un ouvrier arrive, sa draisine et la porte bougent aussi)
+    if (showcaseActive()) {
+        updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateZoneCarts(dt); updateModels(dt, t); updateLights(t, dt);
+        if (showcaseArrival()) { updateBrigade(dt); updateCart(dt); } else updateCart(0);
+        updateHUD(); return;
+    }
     holdMining(dt);
     hints();
     updateThoughts(dt);

@@ -8,10 +8,12 @@ import { bus } from "../core/EventBus.ts";
 
 /* Wagonnets de galerie : dans chaque galerie rouverte à la dynamite, un petit wagonnet attend près de l'entrée.
    On y vide son sac sur place (clic ou E) au lieu de traverser toute la mine jusqu'au convoi.
-   Une benne suspendue à un rail sous le plafond vient prendre son minerai et l'emporte jusqu'à la trémie du quai,
-   qui le verse dans le convoi (voir scene/OreLines.ts) : on voit tout le trajet du minerai. */
+   Une benne suspendue à un rail sous le plafond vient prendre son minerai et l'emporte jusqu'au quai,
+   où elle le verse dans le convoi (voir scene/OreLines.ts) : on voit tout le trajet du minerai. */
 
 export const ZCART_CAP = 25;                // contenance d'un wagonnet de galerie
+/** L'extracteur de galerie s'arrête à 60 % : il reste toujours de la place pour que le joueur vide son sac. */
+const RIG_STOP = ZCART_CAP * 0.6;
 const uraniumMat = mat("zcartUranium", "#7dff6a", {});
 const rigRed = mat("zrigRed", "#a8231a", { spec: 0.1 });
 const rigBrass = mat("zrigBrass", "#b08a36", { spec: 0.6 });
@@ -110,10 +112,10 @@ export function updateZoneCarts(dt: number): void {
         const lv = rigLevel(c.zone);
         c.rig.setEnabled(lv > 0);
         if (lv > 0) {
-            const add = Math.min(ZCART_CAP - c.ore, 0.4 * lv * dt);
+            const add = Math.max(0, Math.min(RIG_STOP - c.ore, 0.4 * lv * dt));
             const working = add > 0 && !state.ending;
             if (working) { c.ore += add; c.mix[c.zone >= 3 ? "uran" : "iron"] += add; }
-            // le volant tourne, un caillou tombe de la goulotte ; voyant vert en marche, orange quand le wagonnet est plein
+            // le volant tourne, un caillou tombe de la goulotte ; voyant vert en marche, orange quand il attend la benne
             c.wheel.rotation.z += dt * (working ? 9 : 0);
             c.dropT = ((c.dropT ?? 0) + dt * (working ? 1.6 : 0)) % 1;
             c.drop.setEnabled(working);
@@ -128,4 +130,4 @@ export function updateZoneCarts(dt: number): void {
 bus.on("RESET", () => { for (const c of zcarts) { c.ore = 0; c.mix = emptyMix(); } });
 // première galerie ouverte : on explique son wagonnet (une seule fois, une fois la poussière retombée)
 bus.on("ZONE_OPENED", () => state.zones.length === 1 && setTimeout(() => bus.emit("NOTICE", { t: "Wagonnet de galerie",
-    s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E). Une benne suspendue emporte son minerai jusqu'à la trémie du quai, qui le verse dans le convoi.", kind: "info" }), 6000));
+    s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E). Une benne suspendue emporte son minerai et le verse dans le convoi à quai.", kind: "info" }), 6000));

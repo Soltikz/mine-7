@@ -10,6 +10,7 @@ import { bookOpen, closeBook, openBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
 import { tramView } from "../scene/Tram.ts";
 import { zcartPos } from "../scene/ZoneCarts.ts";
+import { lastWorkerPos } from "../scene/Brigade.ts";
 import { notice } from "./Notice.ts";
 
 /* Présentation d'un achat : juste après une réquisition au registre, la caméra va montrer pendant
@@ -18,7 +19,7 @@ import { notice } from "./Notice.ts";
    tout seul à la même page : on peut enchaîner les achats sans perdre de temps.
    Pendant la présentation, la partie est en pause (main.ts n'appelle que updateShowcase et le décor). */
 
-type Where = "miner" | "cart" | "extractor" | "tram" | 1 | 2 | 3 | 4;   // (un nombre : le wagonnet de cette galerie)
+type Where = "worker" | "miner" | "cart" | "extractor" | "tram" | 1 | 2 | 3 | 4;   // (un nombre : le wagonnet de cette galerie)
 /** Pour chaque achat : ce que la caméra montre, et l'explication. */
 const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     pick: { where: "miner", title: "Pioche en acier trempé", text: "Chaque coup de pioche rapporte un minerai de plus." },
@@ -39,10 +40,13 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     rich: { where: "miner", title: "Prospection géologique", text: "Les gisements donnent plus de minerai et repoussent plus vite." },
     drill2: { where: "extractor", title: "Foreuse pneumatique", text: "L'extracteur du fond produit beaucoup plus de minerai." },
     lines: { where: 1, title: "Treuils renforcés", text: "Les bennes suspendues des galeries roulent plus vite et emportent plus de minerai à chaque voyage jusqu'au convoi." },
-    brigade: { where: "miner", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine et vient piocher près de vous : la brigade remplit votre sac à dos, même quand vous ne piochez pas." },
+    brigade: { where: "worker", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine et vient piocher près de vous : la brigade remplit votre sac à dos, même quand vous ne piochez pas." },
 };
 
 const DUR = 3.2;                       // durée de la présentation (secondes)
+const DUR_WORKER = 6;                  // plus longue pour un ouvrier : la draisine entre, il saute à terre et s'avance
+let dur = DUR;
+let shown: Where = "miner";            // ce qu'on est en train de montrer
 let backToBook = false;                // rouvrir le registre à la fin
 let t = -1;                            // temps écoulé (-1 : pas de présentation)
 let target = Vector3.Zero();           // ce que la caméra regarde
@@ -59,7 +63,9 @@ function room(tgt: Vector3, a: number): number {
     const dir = new Vector3(Math.cos(a) * Math.sin(BETA), Math.cos(BETA), Math.sin(a) * Math.sin(BETA));
     // on part à 0,8 m de l'objet pour ne pas toucher l'objet filmé lui-même
     const start = tgt.add(dir.scale(0.8));
-    const hit = scene.pickWithRay(new Ray(start, dir, r), m => m.isEnabled() && m.isVisible && m.name !== "floor" && !m.skeleton);
+    const hit = scene.pickWithRay(new Ray(start, dir, r), m => m.isEnabled() && m.isVisible && m.name !== "floor" && !m.skeleton
+        // (le wagonnet et son extracteur sont justement ce qu'on filme ; la draisine ne fait que passer)
+        && m.metadata?.act !== "zcart" && !m.name.startsWith("drai"));
     return hit?.hit ? Math.min(r, 0.8 + hit.distance - 0.3) : r;
 }
 
@@ -80,10 +86,13 @@ function bestCenter(tgt: Vector3, prefer: number): number {
 }
 
 export const showcaseActive = (): boolean => t >= 0;
+/** On filme l'arrivée d'un ouvrier (main.ts fait alors avancer la draisine et la porte). */
+export const showcaseArrival = (): boolean => t >= 0 && shown === "worker";
 
 /** Point regardé pour chaque cas (le mineur, le convoi à quai, l'extracteur au fond). */
 function where(w: Where): Vector3 {
-    if (typeof w === "number") { const p = zcartPos(w); return new Vector3(p.x, p.y + 1.0, p.z); }
+    if (typeof w === "number") { const p = zcartPos(w); return new Vector3(p.x, p.y + 1.35, p.z); }   // (à mi-hauteur de la machine)
+    if (w === "worker") { const p = lastWorkerPos(); return new Vector3(Math.min(1.6, p.x), 1.3, p.z); }   // (pas au-delà de la porte)
     if (w === "extractor") return new Vector3(EXTR_X, 1.3, RAIL_Z);
     if (w === "tram") return tramView();
     if (w === "cart") return new Vector3(cartX() - 1.5, 0.9, RAIL_Z);
@@ -101,17 +110,20 @@ bus.on("UPGRADED", (id) => {
     closeBook();
     // on garde la place de la caméra du jeu, pour l'y remettre à la fin
     saved = { a: camera.alpha, b: camera.beta, r: camera.radius, tgt: camera.target.clone() };
+    shown = s.where; dur = shown === "worker" ? DUR_WORKER : DUR;
     target = where(s.where);
     center = bestCenter(target, camera.alpha);
     t = 0; curR = -1;
-    notice(s.title, s.text, "info", DUR - 0.4, true);
+    notice(s.title, s.text, "info", dur - 0.4, true);
 });
 
 /** Appelé à chaque image pendant la présentation : la caméra tourne lentement autour de l'objet. */
 export function updateShowcase(dt: number): void {
     if (t < 0) return;
     t += dt;
-    const k = Math.min(1, t / DUR);
+    const k = Math.min(1, t / dur);
+    // l'ouvrier bouge : la caméra le suit en douceur
+    if (shown === "worker") target = Vector3.Lerp(target, where("worker"), Math.min(1, dt * 3));
     const ang = center - ARC / 2 + k * ARC;            // petit arc de cercle autour de l'objet
     // distance : on se rapproche doucement, mais jamais au-delà du premier mur dans cette direction
     const r = Math.min(R_MAX - k * 0.8, room(target, ang));
@@ -119,7 +131,7 @@ export function updateShowcase(dt: number): void {
     // on rapproche tout de suite si un mur gêne, mais on ne recule que doucement
     curR = curR < 0 || r < curR ? r : curR + (r - curR) * Math.min(1, dt * 3);
     camera.alpha = ang; camera.beta = BETA; camera.radius = curR;
-    if (t >= DUR) {
+    if (t >= dur) {
         t = -1;
         if (saved) {
             camera.target.copyFrom(saved.tgt);

@@ -22,9 +22,17 @@ export interface Person {
 /** Un modèle n'est chargé qu'une fois, même s'il sert à plusieurs personnages. */
 const cache = new Map<string, Promise<AssetContainer>>();
 function load(url: string): Promise<AssetContainer> {
-    if (!cache.has(url)) cache.set(url, LoadAssetContainerAsync(url, scene, { pluginExtension: ".glb" }));
+    if (!cache.has(url)) cache.set(url, LoadAssetContainerAsync(url, scene, { pluginExtension: ".glb" }).then(c => {
+        // le chargeur lance tout seul la première animation (une chute) sur le modèle d'origine : sans cet arrêt,
+        // un personnage créé plus tard était copié couché, et mesuré couché, donc agrandi beaucoup trop
+        for (const g of c.animationGroups) g.stop();
+        return c;
+    }));
     return cache.get(url)!;
 }
+
+/** Hauteur d'origine de chaque modèle, mesurée une seule fois, sur la première copie (debout, au démarrage du jeu). */
+const natural = new Map<string, number>();
 
 type Hat = "kgb" | "cap" | "scarf" | "none";
 /** uniform : ceinturon, baudrier et pattes d'épaule (gardes en uniforme). */
@@ -61,9 +69,12 @@ function person(name: string, spec: Spec): Person {
             if (spec.hat === "kgb" && src.name.endsWith("Hair")) m.isVisible = false;
         }
         // mise à la taille voulue
-        model.computeWorldMatrix(true);
-        const { min, max } = model.getHierarchyBoundingVectors(true);
-        if (max.y - min.y > 0) model.scaling.setAll(spec.height / (max.y - min.y));
+        if (!natural.has(spec.url)) {
+            model.computeWorldMatrix(true);
+            const { min, max } = model.getHierarchyBoundingVectors(true);
+            if (max.y - min.y > 0) natural.set(spec.url, max.y - min.y);
+        }
+        model.scaling.setAll(spec.height / (natural.get(spec.url) ?? spec.height));
         model.parent = root;
         // couvre-chef posé sur l'os de la tête (calculé dans la pose de départ, personnage à l'origine)
         if (spec.hat !== "none") {

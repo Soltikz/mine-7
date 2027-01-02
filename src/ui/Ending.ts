@@ -265,7 +265,7 @@ function buildEscape(alone: boolean): void {
     power = 0.35;                                            // c'est la nuit : la mine est presque éteinte
     state.hideoutOpen = false; state.hidFugitive = false;
     const head = cartX(), wz = trackZ(head);                 // premier wagon de minerai (celui de la bâche)
-    const out = v(HIDE.x, 0, HIDE.z - 0.6);                  // sortie du tunnel secret (l'entrée regarde vers le sud)
+    const out = v(HIDE.x, 0, HIDE.z - 0.2);                  // l'entrée du tunnel secret (elle regarde vers le sud)
     const atWagon = (dx: number) => v(head + dx, 0, wz - 0.8);
     // un personnage qui marche de « a » à « b » entre les instants t0 et t1 (secondes), caché avant et (si gone) après
     const walk = (f: Figure, a: Vector3, b: Vector3, t0: number, t1: number, gone: boolean, look?: Vector3) => (t: number) => {
@@ -275,16 +275,16 @@ function buildEscape(alone: boolean): void {
         placeFigure(f, true, p.x, p.z, Math.atan2(l.x, l.z), k < 1 ? t : 0);
     };
     const minerAt = v(head + 2.3, 0, wz - 1.7);              // le mineur attend sur le quai, près du wagon passager
-    const seri = [walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)];
+    const seri = [walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 0.1, 4.0, false, minerAt)];
     const fam: ((t: number) => void)[] = [];
     if (!alone) {
         // Nadia, puis Macha, puis Micha sortent de la planque et montent dans le wagon ; Sérioja tire la bâche
-        fam.push(walk(nadia, out, atWagon(-0.3), 5.5, 7.6, true), walk(macha, out, atWagon(0.2), 6.2, 8.2, true), walk(micha, out, atWagon(0.5), 6.9, 8.8, true));
-        seri[0] = (t) => t < 8.6 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)(t)
+        fam.push(walk(nadia, out, atWagon(-0.3), 4.2, 7.6, true), walk(macha, out, atWagon(0.2), 4.9, 8.2, true), walk(micha, out, atWagon(0.5), 5.6, 8.8, true));
+        seri[0] = (t) => t < 8.6 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 0.1, 4.0, false, minerAt)(t)
             : walk(seriozha, v(head + 0.1, 0, wz - 2.1), atWagon(0.9), 8.6, 9.6, true)(t);
     } else {
         // seul : Sérioja va se cacher dans le wagon pendant que le mineur prend la photo
-        seri[0] = (t) => t < 6.5 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 1.4, 4.0, false, minerAt)(t) : placeFigure(seriozha, false);
+        seri[0] = (t) => t < 6.5 ? walk(seriozha, out, v(head + 0.1, 0, wz - 2.1), 0.1, 4.0, false, minerAt)(t) : placeFigure(seriozha, false);
     }
     // l'inspecteur accourt du fond de la galerie et longe le quai jusqu'à la porte… trop tard
     const RUN0 = -19, RUN1 = 0.4;

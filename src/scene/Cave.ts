@@ -26,10 +26,20 @@ export function fbm(x: number, y: number, z: number, oct = 4): number {
 }
 const ss = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/* ---------- tunnel secret ----------
+   Près de la sortie, le vieux tunnel du réseau d'opposition part dans la paroi du fond (la planque, StoryProps.ts).
+   Il est vraiment creusé dans la roche : la paroi est repoussée de TUN.d mètres sur la largeur d'une porte,
+   et une tranchée au sol plat y mène (ailleurs, le sol remonte contre la paroi). */
+export const TUN = { x: 1.0, z: 12.2, half: 0.85, h: 2.05, d: 2.8 };
+/** 0 hors du tunnel, 1 dans l'ouverture (bords adoucis) : où la paroi du fond recule. */
+const wallNotch = (x: number, y: number): number => ss(TUN.half + 0.35, TUN.half, Math.abs(x - TUN.x)) * ss(TUN.h + 0.35, TUN.h, y);
+
 /* ---------- hauteurs ---------- */
 export function floorHeight(x: number, z: number): number {
     const d = Math.min(x - MINE.x0, MINE.z1 - z, z - MINE.z0);
-    const rise = 1.25 * Math.pow(ss(4.2, -0.8, d), 1.6) * (0.5 + fbm(x * 0.3, 3, z * 0.3, 3) * 1.1);
+    // dans le tunnel et juste devant, le sol ne remonte pas contre la paroi
+    const flat = ss(TUN.half + 1.3, TUN.half + 0.2, Math.abs(x - TUN.x)) * ss(5.3, 7.3, z);
+    const rise = 1.25 * Math.pow(ss(4.2, -0.8, d), 1.6) * (0.5 + fbm(x * 0.3, 3, z * 0.3, 3) * 1.1) * (1 - flat);
     const off = ss(4.2, 6.8, Math.abs(z - RAIL_Z)) * ss(-8, -12.5, x);
     const undul = (fbm(x * 0.09, 1, z * 0.09, 3) - 0.5) * 0.7 * off;
     const micro = (fbm(x * 1.6, 7, z * 1.6, 2) - 0.5) * 0.07 * ss(1.8, 3.6, Math.abs(z - RAIL_Z));
@@ -87,7 +97,8 @@ const wallDisp = (a: number, y: number, s: number) =>
 const WH0 = -0.8, WH1 = 8.5;
 const lean = (y: number) => 1.6 * ss(2.2, 7, y);
 // fond (z = z1)
-grid("wallBack", 120, 36, (u, v) => { const x = GX0 + (GX1 - GX0) * u, y = WH0 + (WH1 - WH0) * v; return [x, y, MINE.z1 + wallDisp(x, y, 1) - lean(y)]; },
+// (maillage deux fois plus fin que les autres parois, pour que l'ouverture du tunnel ait des bords nets)
+grid("wallBack", 240, 54, (u, v) => { const x = GX0 + (GX1 - GX0) * u, y = WH0 + (WH1 - WH0) * v; return [x, y, MINE.z1 + wallDisp(x, y, 1) - lean(y) + TUN.d * wallNotch(x, y)]; },
     p => [p[0] / 5, p[1] / 5], center, wallMat);
 // avant (z = z0)
 grid("wallFront", 120, 36, (u, v) => { const x = GX0 + (GX1 - GX0) * u, y = WH0 + (WH1 - WH0) * v; return [x, y, MINE.z0 - wallDisp(x, y, 2) + lean(y)]; },
@@ -172,6 +183,8 @@ for (let i = 0; i < 52; i++) {
     b.rotation.y = rr() * 6;
     b.scaling.set(1 + rr() * 0.4, 1, 1 + rr() * 0.4);
     b.isPickable = false;
+    // rien devant le tunnel secret (on retire le bloc après coup, pour ne pas changer le tirage des suivants)
+    if (z > 5 && Math.abs(x - TUN.x) < TUN.half + 0.5 + sc) b.dispose();
 }
 
 /** Colonne naturelle : sol et plafond se rejoignent, large aux deux extrémités et fine au milieu. */

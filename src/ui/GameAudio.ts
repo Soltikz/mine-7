@@ -1,6 +1,7 @@
 import { bus } from "../core/EventBus.ts";
 import { state } from "../core/GameState.ts";
 import { charPos } from "../scene/Character.ts";
+import { kick } from "../scene/FollowCamera.ts";
 import * as snd from "./IntroSound.ts";
 
 /* Sons pendant la partie. Les sons eux-mêmes sont fabriqués dans IntroSound.ts ; ici on les déclenche :
@@ -13,6 +14,7 @@ import * as snd from "./IntroSound.ts";
 bus.on("TRIGGER_DISPATCH", () => { snd.clunk(); setTimeout(() => snd.rumble(3.2), 350); });   // levier, puis le convoi part
 bus.on("TRIGGER_FETCH", () => snd.rumble(2.5));        // convoi automatique qui va chercher le minerai à l'extracteur
 bus.on("CART_READY", () => snd.clunk());               // le convoi est revenu à quai
+bus.on("WAGON_DERAILED", () => { snd.crash(); kick(0.7); setTimeout(() => snd.pebbles(), 500); });   // un wagon sort des rails
 bus.on("DELIVERED", () => snd.coin());                 // paie de la livraison
 bus.on("UPGRADED", () => snd.stamp());                 // réquisition tamponnée
 bus.on("DYNAMITE_SENT", () => snd.clunk());            // caisse de dynamite posée

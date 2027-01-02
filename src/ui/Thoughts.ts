@@ -55,6 +55,12 @@ bus.on("DYNAMITE_SENT", () => think("dynamite"));
 bus.on("ZONE_OPENED", () => setTimeout(() => think("zone", true), 2500));
 bus.on("INSPECTION_WARN", () => think("inspection", true));
 bus.on("PLAN_RESULT", (ok) => think(ok ? "planOk" : "planFailed", true));
+// wagon déraillé : il le dit toujours ; si une autre voix parle déjà, il attend qu'elle ait fini (10 s au plus)
+bus.on("WAGON_DERAILED", () => {
+    let tries = 20;
+    const say = () => { if (state.wagonDerailed <= 0) return; if (speaking() && tries-- > 0) setTimeout(say, 500); else think("derail", true); };
+    setTimeout(say, 1100);
+});
 bus.on("PACK_FULL", () => think("packFull"));
 bus.on("RESET", () => { started = false; firstOre = false; cool = 0; el.classList.remove("on"); });
 // une fin commence : on efface la pensée en cours (elle restait affichée par-dessus la cinématique)

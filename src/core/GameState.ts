@@ -120,6 +120,8 @@ function load(): State {
             s.net = { ...fresh().net, ...(s.net ?? {}) };
             // le courrier n'est pas sauvegardé : une lettre du réseau non lue sera renvoyée
             if (s.net.mission === "letter") { s.net.mission = null; s.net.nextLetter = 20; }
+            // anciennes sauvegardes : le sac pouvait contenir des fractions de minerai
+            s.pack = Math.floor(s.pack);
             s.cartBusy = false;
             s.riding = false;
             s.lv.bin = Math.min(4, s.lv.bin); // anciennes sauvegardes : au plus 4 wagons de plus
@@ -325,6 +327,7 @@ function checkEndings(): void {
 }
 export const checkEndingsNow = checkEndings;
 
+let brigadeAcc = 0;            // minerai en cours d'extraction par la brigade (moins d'une unité)
 let autoT = 0;                 // attente avant le départ automatique du convoi plein
 export function tick(dt: number): void {
     if (state.ending) return;
@@ -333,8 +336,10 @@ export function tick(dt: number): void {
     if (state.lv.drill > 0 && state.machineBroken === 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
     // brigade de choc : des ouvriers remplissent le sac du contremaître
     if (state.packRate > 0) {
-        const add = Math.min(state.packCap - state.pack, state.packRate * dt);
-        if (add > 0) { state.pack += add; state.packMix.iron += add; }
+        // on n'ajoute au sac que des minerais entiers (sinon un coup de pioche affichait « +11,0652… »)
+        brigadeAcc = Math.min(5, brigadeAcc + state.packRate * dt);
+        const add = Math.min(Math.floor(state.packCap - state.pack), Math.floor(brigadeAcc));
+        if (add > 0) { brigadeAcc -= add; state.pack += add; state.packMix.iron += add; }
     }
     // aiguilleur (achat « signal ») : convoi plein et à quai, il part tout seul après une seconde et demie
     if (state.lv.signal > 0 && !state.cartBusy && !state.riding && state.wagonDerailed === 0 && state.currentOre >= state.cartCapacity - 0.01) {

@@ -119,6 +119,27 @@ export function clunk(): void {
     o.connect(filter("lowpass", 600)).connect(env(t, 0.25, 0.004, 0.25)); o.start(t); o.stop(t + 0.35);
     noise(t).connect(filter("bandpass", 700, 1.5)).connect(env(t, 0.2, 0.003, 0.1));
 }
+/** Wagon qui déraille : un gros choc sourd, de la tôle qui se tord et qui racle, puis deux rebonds métalliques. */
+export function crash(): void {
+    if (!ctx) return;
+    const t = now();
+    // le choc : bruit grave et note très basse
+    noise(t).connect(filter("lowpass", 420, 0.8)).connect(env(t, 0.9, 0.004, 0.7));
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.5);
+    o.connect(env(t, 0.6, 0.004, 0.6)); o.start(t); o.stop(t + 0.8);
+    // la tôle : notes métalliques désaccordées, à chaque rebond un peu moins fort
+    for (const [d, v] of [[0, 0.22], [0.28, 0.13], [0.5, 0.07]]) {
+        for (const f of [310, 467, 741, 1130]) {
+            const m = ctx.createOscillator();
+            m.type = "square"; m.frequency.value = f * (0.95 + Math.random() * 0.1);
+            m.connect(filter("lowpass", 2200)).connect(env(t + d, v * 0.5, 0.002, 0.3)); m.start(t + d); m.stop(t + d + 0.45);
+        }
+        noise(t + d).connect(filter("bandpass", 1500, 0.8)).connect(env(t + d, v * 1.6, 0.002, 0.16));
+    }
+    // le raclement sur les traverses
+    noise(t + 0.1).connect(filter("bandpass", 2600, 3)).connect(env(t + 0.1, 0.16, 0.05, 0.8));
+}
 /** Convoi qui roule : grondement grave pendant « dur » secondes, ponctué du « tac-tac » des jonctions de rail. */
 export function rumble(dur = 3): void {
     if (!ctx) return;
