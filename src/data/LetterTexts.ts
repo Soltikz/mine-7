@@ -10,11 +10,11 @@ export const NET_TEXTS: Record<string, [string, string]> = {
     message: ["Un vieil ami",
         "Volkov,\n\nTu te souviens de moi : la baraque 12, l'hiver 1951. Nous sommes quelques-uns à ne pas avoir oublié.\n\nGlisse le papier ci-joint dans le prochain convoi. Personne ne le cherchera sous le minerai.\n\n— S."],
     minerai: ["Le minerai des autres",
-        `Volkov,\n\nLe minerai que tu livres part fabriquer leurs fusées. Mets-en ${ORE_GOAL} unités de côté dans ta planque, derrière les planches. Nous les prendrons au prochain retour du convoi.\n\nAttention : ce qui n'est pas livré manque au Plan.\n\n— S.`],
+        `Volkov,\n\nLe minerai que tu livres part fabriquer leurs fusées. Mets-en ${ORE_GOAL} unités de côté dans ta planque, derrière les planches, près de la sortie : le vieux tunnel qui passe là débouche chez nous. Nous les prendrons par là.\n\nAttention : ce qui n'est pas livré manque au Plan.\n\n— S.`],
     fugitif: ["Un homme à cacher",
         "Volkov,\n\nUn camarade est recherché. Cache-le trois minutes dans ta planque, le temps que nos gens arrivent.\n\nIls viendront fouiller, c'est certain. Ferme bien les planches.\n\n— S."],
     dynamite: ["La dernière caisse",
-        "Volkov,\n\nIl nous faut une caisse de dynamite du Parti. Dépose-la dans ta planque : nous la prendrons au prochain retour du convoi.\n\nAprès cela, nous serons quittes, et nous préparerons ton départ.\n\n— S."],
+        "Volkov,\n\nIl nous faut une caisse de dynamite du Parti. Dépose-la dans ta planque, à l'entrée du vieux tunnel : nos gens la prendront par là.\n\nAprès cela, nous serons quittes, et nous préparerons ton départ.\n\n— S."],
 };
 
 /** Dernière lettre du réseau : le départ (avec la famille, ou la famille refuse). */

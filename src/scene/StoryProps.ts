@@ -2,6 +2,7 @@ import { Color3, DynamicTexture, MeshBuilder, StandardMaterial, TransformNode, V
 import { glow, scene } from "./MineScene.ts";
 import { box, cyl, darkIronMat, mat, oreMat, redMat, woodDarkMat, woodMat, miningBurst } from "./EnvironmentBuilder.ts";
 import { floorHeight, rockLump } from "./Cave.ts";
+import { caveRock } from "./Textures.ts";
 import { addPropSpot, movePropSpot } from "./Character.ts";
 import { oreWagonRoot } from "./CartController.ts";
 import { state } from "../core/GameState.ts";
@@ -11,8 +12,8 @@ import { guardP, inspectorP, machaP, michaP, nadiaP, play, placePerson, seriozha
 /* Les objets de l'histoire, dans le décor :
    - l'affiche « ПЛАН » au mur : le quota en cours, ce qui est déjà livré et le temps qui reste ;
    - le poêle à côté du bureau : on y brûle les lettres du réseau d'opposition ;
-   - la planque : un trou dans la roche fermé par des planches, où l'on cache l'opposant, le minerai détourné
-     et la dynamite du réseau. Ouverte, l'inspecteur voit tout ce qu'elle contient ;
+   - la planque : l'entrée d'un tunnel secret fermée par des planches, où l'on cache l'opposant, le minerai détourné
+     et la dynamite du réseau (ses gens viennent les chercher par le tunnel). Ouverte, l'inspecteur voit tout ce qu'elle contient ;
    - l'inspecteur du Parti, visiteur de passage pendant les inspections ;
    - le double fond posé par l'opposition trahie sous le premier wagon (il vole une partie du minerai). */
 
@@ -225,26 +226,64 @@ function brassMatLocal() { return mat("stoveBrass", "#b08a3a", { spec: 0.6 }); }
 export function stoveBurn(): void { miningBurst(new Vector3(STOVE.x, at(STOVE.x, STOVE.z) + 0.8, STOVE.z + 0.25)); fireBoost = 1; }
 let fireBoost = 0;
 
-/* ---------- planque ---------- */
-const HIDE = { x: -5.4, z: -2.45 };    // en avant de la paroi (qui fait une bosse à cet endroit)
-export const hideoutId = addPropSpot(HIDE.x, HIDE.z);
+/* ---------- planque : l'entrée du tunnel secret ----------
+   Dans le coin nord-est de la galerie principale, près de la sortie, un vieux tunnel abandonné part dans la roche :
+   c'est par là que passent les gens du réseau d'opposition. C'est pour cela qu'on y dépose le minerai détourné,
+   la dynamite, et qu'on y cache l'homme recherché : ils viennent les chercher par le tunnel.
+   - un éperon de roche (blocs empilés) avance contre la paroi ; au milieu, l'entrée du tunnel, boisée de rondins ;
+   - derrière les planches, le tunnel s'enfonce sur 2,4 m : sol de planches, cadres de bois, lanterne au fond,
+     puis le noir ; un petit chariot à bras reçoit le minerai, la caisse de dynamite est posée à côté ;
+   - les planches glissent sur le côté à l'ouverture (clic ou E).
+   Avant, la planque était un simple cadre planté au bord du quai, coincé entre un poteau et la voie.
+   Repère local : l'entrée regarde vers -z (la galerie), le tunnel s'enfonce vers +z local… retourné de 180° (rotation.y = π)
+   pour que le tunnel parte vers le nord, dans la roche. */
+export const HIDE = { x: 1.0, z: 7.5 };
+export const hideoutId = addPropSpot(HIDE.x, HIDE.z - 0.5);
 const hideRoot = new TransformNode("hideout", scene);
 hideRoot.position.set(HIDE.x, at(HIDE.x, HIDE.z), HIDE.z);
+hideRoot.rotation.y = Math.PI;                       // (local -z = vers le nord : le tunnel part dans la roche)
 const darkMat = mat("hideHole", "#050404", {});
 darkMat.disableLighting = true;
+const tunnelRock = mat("tunnelRock", "#2a2420", { spec: 0 });
+const DEPTH = 2.4;                                   // profondeur visible du tunnel
 {
-    // le trou dans la roche (une plaque noire contre la paroi)
-    const hole = MeshBuilder.CreatePlane("hideHole", { width: 1.5, height: 1.8 }, scene);
+    // le fond : le noir, là où le tunnel continue
+    const hole = MeshBuilder.CreatePlane("hideHole", { width: 1.5, height: 1.9 }, scene);
     hole.material = darkMat; hole.parent = hideRoot;
-    // le trou est assez profond (45 cm derrière les planches) pour que son contenu ne traverse pas les planches
-    hole.position.set(0, 0.92, -0.45); hole.rotation.y = Math.PI;
+    hole.position.set(0, 0.95, -DEPTH); hole.rotation.y = Math.PI;
     hole.metadata = { act: "prop", id: hideoutId };
-    // encadrement en rondins
-    box("hideBeam", 0.14, 1.95, 0.14, woodDarkMat, -0.82, 0.97, -0.2, hideRoot);
-    box("hideBeam", 0.14, 1.95, 0.14, woodDarkMat, 0.82, 0.97, -0.2, hideRoot);
-    box("hideBeam", 1.8, 0.14, 0.16, woodDarkMat, 0, 1.95, -0.2, hideRoot);
+    // parois, plafond et sol du tunnel (de plus en plus sombres vers le fond grâce à la lumière de la mine)
+    for (const sx of [-1, 1]) box("tunnelWall", 0.12, 1.95, DEPTH, tunnelRock, sx * 0.78, 0.97, -DEPTH / 2, hideRoot);
+    box("tunnelRoof", 1.7, 0.12, DEPTH, tunnelRock, 0, 1.96, -DEPTH / 2, hideRoot);
+    box("tunnelFloor", 1.5, 0.04, DEPTH, woodDarkMat, 0, 0.02, -DEPTH / 2, hideRoot);
+    // cadres de bois tous les 0,8 m (le premier fait l'encadrement de l'entrée)
+    for (let k = 0; k < 3; k++) {
+        const z = -0.2 - k * 0.8;
+        box("hideBeam", 0.14, 1.95, 0.14, woodDarkMat, -0.7, 0.97, z, hideRoot);
+        box("hideBeam", 0.14, 1.95, 0.14, woodDarkMat, 0.7, 0.97, z, hideRoot);
+        box("hideBeam", 1.6, 0.14, 0.16, woodDarkMat, 0, 1.88, z, hideRoot);
+    }
+    // petite lanterne pendue au fond : on devine que le tunnel continue loin
+    const lamp = MeshBuilder.CreateSphere("tunnelLamp", { diameter: 0.1, segments: 8 }, scene);
+    lamp.material = mat("tunnelLamp", "#ffb050", { emissive: new Color3(1, 0.6, 0.25) });
+    lamp.parent = hideRoot; lamp.position.set(0.45, 1.55, -DEPTH + 0.3);
+    // l'éperon de roche autour de l'entrée : des blocs empilés sur les côtés et au-dessus
+    for (let i = 0; i < 14; i++) {
+        const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
+        const l = rockLump(0.55 + (i % 3) * 0.12, 2, 700 + i, 0.85);
+        l.material = caveRock; l.parent = hideRoot;                    // (même roche texturée que les parois)
+        l.position.set(side * (1.25 + (i % 3) * 0.15), 0.3 + (row % 4) * 0.55, -0.5 - Math.floor(row / 4) * 1.1);
+        l.isPickable = false;
+    }
+    for (let i = 0; i < 4; i++) {
+        const l = rockLump(0.6, 2, 730 + i, 0.8);
+        l.material = caveRock; l.parent = hideRoot;                    // (même roche texturée que les parois)
+        l.position.set(-0.9 + i * 0.6, 2.35, -0.6 - (i % 2) * 0.7);
+        l.isPickable = false;
+    }
+    hideRoot.getChildMeshes().forEach(m => { if (!m.metadata) m.isPickable = false; });
 }
-// les planches qui ferment la planque (elles glissent sur le côté à l'ouverture)
+// les planches qui ferment l'entrée (elles glissent sur le côté à l'ouverture)
 const planks = new TransformNode("hidePlanks", scene);
 planks.parent = hideRoot;
 for (let i = 0; i < 4; i++) {
@@ -255,7 +294,7 @@ for (let i = 0; i < 4; i++) {
 box("hideBar", 1.6, 0.1, 0.06, woodDarkMat, 0, 1.3, 0.04, planks).metadata = { act: "prop", id: hideoutId };
 // ce que contient la planque
 const fugitive = new TransformNode("fugitive", scene);
-fugitive.parent = hideRoot; fugitive.position.set(-0.25, 0, -0.3);
+fugitive.parent = hideRoot; fugitive.position.set(-0.3, 0, -0.5);
 {
     const coat = mat("fugitiveCoat", "#2c2a26", {});
     const body = MeshBuilder.CreateCylinder("fugBody", { diameterTop: 0.34, diameterBottom: 0.5, height: 0.75, tessellation: 10 }, scene);
@@ -265,16 +304,28 @@ fugitive.parent = hideRoot; fugitive.position.set(-0.25, 0, -0.3);
     const cap = MeshBuilder.CreateCylinder("fugCap", { diameter: 0.27, height: 0.09, tessellation: 10 }, scene);
     cap.material = coat; cap.parent = fugitive; cap.position.set(0, 1.03, 0.1);
 }
+// le chariot à bras du réseau : le minerai mis de côté s'y entasse
+const barrow = new TransformNode("hideBarrow", scene);
+barrow.parent = hideRoot; barrow.position.set(0.32, 0, -0.9);
+{
+    box("barrowBox", 0.55, 0.3, 0.75, woodMat, 0, 0.35, 0, barrow);
+    box("barrowRim", 0.6, 0.05, 0.8, woodDarkMat, 0, 0.51, 0, barrow);
+    for (const sx of [-1, 1]) {
+        const w = cyl("barrowWheel", 0.3, 0.05, darkIronMat, sx * 0.3, 0.15, 0.2, barrow, 12);
+        w.rotation.z = Math.PI / 2;
+        box("barrowHandle", 0.04, 0.04, 0.5, woodDarkMat, sx * 0.22, 0.45, 0.55, barrow);
+    }
+    barrow.getChildMeshes().forEach(m => (m.isPickable = false));
+}
 const orePile: Mesh[] = [];
 for (let i = 0; i < 8; i++) {
-    const l = rockLump(0.16, 2, 900 + i, 0.75);
-    l.material = oreMat; l.parent = hideRoot;
-    // tas de minerai bien en retrait (z ≤ -0,18) : avant, les blocs dépassaient à travers les planches fermées
-    l.position.set(0.2 + (i % 4) * 0.14, 0.12 + Math.floor(i / 4) * 0.12, -0.3 + ((i * 7) % 3) * 0.06);
+    const l = rockLump(0.13, 2, 900 + i, 0.75);
+    l.material = oreMat; l.parent = barrow;
+    l.position.set(-0.13 + (i % 2) * 0.26, 0.5 + Math.floor(i / 4) * 0.1, -0.24 + ((i >> 1) % 2) * 0.24 + Math.floor(i / 4) * 0.12);
     l.isPickable = false;
     orePile.push(l);
 }
-const dynCrate = box("dynCrate", 0.45, 0.3, 0.26, redMat, 0.35, 0.16, -0.24, hideRoot);
+const dynCrate = box("dynCrate", 0.45, 0.3, 0.26, redMat, 0.35, 0.19, -1.7, hideRoot);
 box("dynLabel", 0.2, 0.12, 0.01, mat("dynLabel", "#e8d8a8", {}), 0, 0.02, 0.135, dynCrate);
 let openK = 0;                               // ouverture des planches animée (0 fermé, 1 ouvert)
 

@@ -38,6 +38,7 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     boots: { where: "miner", title: "Bottes cloutées", text: "Le mineur marche plus vite." },
     rich: { where: "miner", title: "Prospection géologique", text: "Les gisements donnent plus de minerai et repoussent plus vite." },
     drill2: { where: "extractor", title: "Foreuse pneumatique", text: "L'extracteur du fond produit beaucoup plus de minerai." },
+    lines: { where: 1, title: "Treuils renforcés", text: "Les bennes suspendues des galeries roulent plus vite et emportent plus de minerai à chaque voyage jusqu'au convoi." },
     brigade: { where: "miner", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine et vient piocher près de vous : la brigade remplit votre sac à dos, même quand vous ne piochez pas." },
 };
 

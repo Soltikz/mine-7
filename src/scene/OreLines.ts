@@ -23,7 +23,9 @@ import { bus } from "../core/EventBus.ts";
 
 const RY = 3.3;               // hauteur du rail (au-dessus de la tête du mineur et des machines de galerie)
 const HANG = 0.22;            // tiges entre le chariot et la benne
-const SPEED = 3.2;            // vitesse de la benne (m/s)
+const SPEED = 3.2;            // vitesse de la benne (m/s), sans amélioration
+/** Vitesse réelle : +20 % par niveau de l'achat « treuils renforcés » (registre, chapitre III). */
+const speed = (): number => SPEED * (1 + 0.2 * state.lv.lines);
 const POUR = 6;               // minerais versés par seconde dans le convoi
 
 /* Tronçon commun jusqu'au convoi : le long de z = -1,2 vers l'est, on remonte à x = -3,6 (à l'est du bout du rail
@@ -57,8 +59,9 @@ interface Line {
 }
 const lines: Line[] = [];
 
-/** Contenance d'une benne : plus grande quand l'extracteur de la galerie est amélioré (il produit plus). */
-const bucketCap = (zone: number): number => 12 + 3 * (state.lv[`xz${zone}` as "xz1"] ?? 0);
+/** Contenance d'une benne : plus grande quand l'extracteur de la galerie est amélioré (il produit plus),
+    et +6 par niveau de l'achat « treuils renforcés ». */
+const bucketCap = (zone: number): number => 12 + 3 * (state.lv[`xz${zone}` as "xz1"] ?? 0) + 6 * state.lv.lines;
 
 /** Construit le rail et la benne d'une galerie. */
 function buildLine(zone: number): void {
@@ -150,7 +153,7 @@ export function updateOreLines(dt: number): void {
             case "GO": {
                 // à l'aiguillage, on n'entre sur le tronçon commun que s'il est libre (sinon on attend là)
                 const j = junctionAt(L);
-                let next = Math.min(L.len, L.s + SPEED * dt);
+                let next = Math.min(L.len, L.s + speed() * dt);
                 if (L.s <= j && next > j) {
                     if (spur === null || spur === L.zone) spur = L.zone;
                     else next = j;
@@ -180,7 +183,7 @@ export function updateOreLines(dt: number): void {
             }
             case "BACK":
                 L.tilt += (0 - L.tilt) * Math.min(1, dt * 4);
-                L.s = Math.max(0, L.s - SPEED * dt);
+                L.s = Math.max(0, L.s - speed() * dt);
                 if (L.s < junctionAt(L) && spur === L.zone) spur = null;   // tronçon commun libéré pour les autres
                 if (L.s <= 0) { L.st = "FILL"; L.wait = 0; }
                 break;

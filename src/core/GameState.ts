@@ -93,7 +93,7 @@ const fresh = (): State => ({
     plan: { n: 0, goal: 0, done: 0, left: 0, dur: 0 }, plansOk: 0, plansFailed: 0,
     net: { status: "none", done: 0, mission: null, prog: 0, refused: 0, nextLetter: 300 },
     secretNote: false, hideoutOpen: false, hidFugitive: false, hidOre: 0, hidDynamite: 0, skim: 0, warned: [],
-    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0, xz1: 0, xz2: 0, xz3: 0, xz4: 0 },
+    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0, xz1: 0, xz2: 0, xz3: 0, xz4: 0, lines: 0 },
     cartBusy: false, riding: false, ending: null, usedLetters: [],
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,

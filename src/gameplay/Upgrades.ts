@@ -1,4 +1,4 @@
-export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal" | "xz1" | "xz2" | "xz3" | "xz4";
+export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal" | "xz1" | "xz2" | "xz3" | "xz4" | "lines";
 
 export interface UpgradeDef {
     id: UpgradeId;
@@ -42,9 +42,12 @@ export const UPGRADES: UpgradeDef[] = [
     ...([[1, "galerie sud-est", "fer", 180], [2, "galerie sud-ouest", "fer", 220], [3, "fond ouest", "uranium", 480], [4, "abîme du fond", "uranium", 650]] as const).map(([z, where, ore, base]): UpgradeDef => ({
         id: `xz${z}` as UpgradeId, chap: 3, zone: z, base, growth: 1.6, max: 8,
         name: `Extracteur : ${where}`,
-        about: `Une petite foreuse montée au-dessus du wagonnet (${where}). Elle extrait du ${ore} et le verse dans le wagonnet ; la benne suspendue de la galerie l'emporte jusqu'à la trémie du quai.`,
+        about: `Une petite foreuse montée au-dessus du wagonnet (${where}). Elle extrait du ${ore} et le verse dans le wagonnet ; la benne suspendue de la galerie l'emporte jusqu'au convoi à quai.`,
         desc: l => l ? `Extrait ${(0.4 * l).toFixed(1).replace(".", ",")} ${ore}/s dans le wagonnet de la galerie (${(0.4 * (l + 1)).toFixed(1).replace(".", ",")}/s au niveau suivant)` : `Installe une foreuse sur le wagonnet de la galerie : 0,4 ${ore}/s, livré seul au convoi`,
     })),
+    // bennes suspendues des galeries (scene/OreLines.ts) : chaque niveau les rend plus rapides et plus grandes
+    { id: "lines", about: "Des treuils plus puissants et des bennes en tôle plus larges pour les rails suspendus des galeries. Le minerai arrive plus vite au convoi.", chap: 3, zone: 1, name: "Bennes suspendues : treuils renforcés", base: 200, growth: 1.7, max: 8,
+        desc: l => `Bennes des galeries +20 % plus rapides et +6 minerais par voyage (actuel : vitesse ×${(1 + 0.2 * l).toFixed(1).replace(".", ",")}, +${6 * l} minerais)` },
     { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
     { id: "brigade", about: "Une équipe de travailleurs de choc, qui veulent battre les records. Ils remplissent votre sac pendant que vous travaillez.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
 ];

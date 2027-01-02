@@ -89,7 +89,7 @@ function startWarning(warn = 30): void {
     // grand message qui dit quoi faire : cacher ce qui est interdit avant l'arrivée de l'inspecteur
     const todo: string[] = [];
     if (state.secretNote) todo.push("brûlez la lettre secrète au poêle");
-    if (state.hideoutOpen) todo.push("refermez la planque (les planches près du bureau)");
+    if (state.hideoutOpen) todo.push("refermez la planque (le tunnel secret, près de la sortie)");
     notice(`Inspection dans ${warn} secondes !`, todo.length
         ? "Vite : " + todo.join(" et ") + "."
         : "Un inspecteur du Parti va fouiller la mine. Vous n'avez rien à cacher : continuez à travailler.", "warn", 6);

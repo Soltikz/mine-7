@@ -6,7 +6,7 @@ import { RAIL_Z, trackZ, X_DOOR } from "../scene/EnvironmentBuilder.ts";
 import { cartState, cartX, cineDepart, cineDock, holdDoor, seatPose, updateCart } from "../scene/CartController.ts";
 import { cineGear, cinePose, cineSit, cineStand } from "../scene/Character.ts";
 import { frame as photoFrame, medal, setAlarm, setPhotoOverride, updateStatusProps } from "../scene/StatusProps.ts";
-import { macha, micha, nadia, placeFigure, placeGuard, placeInspector, posterPoint, seriozha, setFlag, setTarp, updateStoryProps, type Figure } from "../scene/StoryProps.ts";
+import { HIDE, macha, micha, nadia, placeFigure, placeGuard, placeInspector, posterPoint, seriozha, setFlag, setTarp, updateStoryProps, type Figure } from "../scene/StoryProps.ts";
 import { setAlert, setPower, updateLights } from "../scene/LightingFX.ts";
 import { updateModels } from "../scene/Models.ts";
 import { closeModal } from "./LetterModal.ts";
@@ -126,8 +126,6 @@ function clearType(): void {
 /* ---------- repères dans la mine ---------- */
 /** Bureau : le cadre photo (la fin « Goulag » le filme quand il tombe). */
 const photoAt = () => photoFrame.getAbsolutePosition().add(v(0, 0.2, 0));
-/** La planque (voir StoryProps.ts) : Sérioja et la famille en sortent dans la fin « l'opposition ». */
-const HIDE = { x: -5.4, z: -2.45 };
 /** Où se tient le mineur dans la fin « Goulag » (devant le bureau, face à la porte). */
 const M = { x: 0.1, z: -1.5 };
 /* Arrestation en draisine (fin « Goulag ») :
@@ -267,7 +265,7 @@ function buildEscape(alone: boolean): void {
     power = 0.35;                                            // c'est la nuit : la mine est presque éteinte
     state.hideoutOpen = false; state.hidFugitive = false;
     const head = cartX(), wz = trackZ(head);                 // premier wagon de minerai (celui de la bâche)
-    const out = v(HIDE.x, 0, HIDE.z + 0.5);                  // sortie de la planque
+    const out = v(HIDE.x, 0, HIDE.z - 0.6);                  // sortie du tunnel secret (l'entrée regarde vers le sud)
     const atWagon = (dx: number) => v(head + dx, 0, wz - 0.8);
     // un personnage qui marche de « a » à « b » entre les instants t0 et t1 (secondes), caché avant et (si gone) après
     const walk = (f: Figure, a: Vector3, b: Vector3, t0: number, t1: number, gone: boolean, look?: Vector3) => (t: number) => {
@@ -348,8 +346,8 @@ function buildEscape(alone: boolean): void {
     };
     const seat = () => { const s = seatPose(); return v(Math.min(s.x, X_DOOR + 1.5), 1.2, s.z); };
     shots = [
-        // la nuit : la planque s'ouvre, Sérioja en sort ; le convoi attend au premier plan
-        { start: 0, dur: alone ? 6.5 : 10, fadeIn: true, pose: (k) => ({ pos: lerp(v(head - 0.6, 3.0, wz + 1.9), v(head - 0.2, 2.7, wz + 1.5), k), tgt: v(head + 0.4, 0.9, HIDE.z + 0.5) }) },
+        // la nuit : le tunnel secret s'ouvre, Sérioja en sort et traverse la voie ; le convoi attend à gauche
+        { start: 0, dur: alone ? 6.5 : 10, fadeIn: true, pose: (k) => ({ pos: lerp(v(head + 1.0, 2.6, wz - 2.4), v(head + 1.6, 2.4, wz - 2.0), k), tgt: v((head + HIDE.x) / 2 + 1.2, 0.9, HIDE.z - 2.5) }) },
     ];
     if (alone) shots.push(
         // le bureau : le mineur s'approche et emporte la photo de famille
