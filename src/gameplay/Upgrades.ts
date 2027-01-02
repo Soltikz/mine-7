@@ -1,4 +1,4 @@
-export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal" | "xz1" | "xz2" | "xz3" | "xz4" | "lines";
+export type UpgradeId = "pick" | "auto" | "sack" | "drill" | "bin" | "planks" | "loco" | "relay" | "sort" | "boots" | "rich" | "drill2" | "brigade" | "signal" | "xz1" | "xz2" | "xz3" | "xz4" | "lines" | "zcap";
 
 export interface UpgradeDef {
     id: UpgradeId;
@@ -48,8 +48,13 @@ export const UPGRADES: UpgradeDef[] = [
     // bennes suspendues des galeries (scene/OreLines.ts) : chaque niveau les rend plus rapides et plus grandes
     { id: "lines", about: "Des treuils plus puissants et des bennes en tôle plus larges pour les rails suspendus des galeries. Le minerai arrive plus vite au convoi.", chap: 3, zone: 1, name: "Bennes suspendues : treuils renforcés", base: 200, growth: 1.7, max: 8,
         desc: l => `Bennes des galeries +20 % plus rapides et +6 minerais par voyage (actuel : vitesse ×${(1 + 0.2 * l).toFixed(1).replace(".", ",")}, +${6 * l} minerais)` },
+    // rehausses des wagonnets de galerie (scene/ZoneCarts.ts)
+    { id: "zcap", about: "Des planches clouées tout autour des petits wagonnets des galeries. On peut y verser un sac bien plus gros sans attendre la benne.", chap: 4, zone: 1, name: "Wagonnets de galerie agrandis", base: 90, growth: 1.6, max: 8,
+        desc: l => `+10 minerais dans chaque wagonnet de galerie (actuel : ${25 + 10 * l})` },
     { id: "drill2", about: "Une foreuse à air comprimé branchée sur l'extracteur. Elle creuse beaucoup plus vite.", chap: 3, zone: 3, name: "Foreuse pneumatique du fond", base: 260, growth: 1.65, max: 10, desc: l => `+0,75 minerai/s dans la trémie de l'extracteur (actuel : +${(0.75 * l).toFixed(2)})` },
-    { id: "brigade", about: "Une équipe de travailleurs de choc, qui veulent battre les records. Ils remplissent votre sac pendant que vous travaillez.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10, desc: l => `Des ouvriers remplissent votre sac : +${(0.35 * (l + 1)).toFixed(2)} minerai/s au prochain niveau` },
+    // un ouvrier par galerie rouverte (scene/Brigade.ts) ; au-delà, les niveaux suivants les font travailler plus vite
+    { id: "brigade", about: "Des travailleurs de choc, qui veulent battre les records. Chacun s'installe dans une galerie rouverte, y pioche toute la journée et remplit le wagonnet de sa galerie.", chap: 4, zone: 4, name: "Brigade de choc stakhanoviste", base: 420, growth: 1.7, max: 10,
+        desc: l => `Un ouvrier par galerie ouverte (4 au plus), qui remplit son wagonnet : ${(0.35 * (l + 1)).toFixed(2).replace(".", ",")} minerai/s en tout au prochain niveau` },
 ];
 
 /** Temps entre deux coups quand on reste appuyé avec le marteau-piqueur (0 = pas de marteau-piqueur). */

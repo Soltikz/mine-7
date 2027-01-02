@@ -42,7 +42,8 @@ const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     rich: { where: "miner", title: "Prospection géologique", text: "Les gisements donnent plus de minerai et repoussent plus vite." },
     drill2: { where: "extractor", title: "Foreuse pneumatique", text: "L'extracteur du fond produit beaucoup plus de minerai." },
     lines: { where: 1, title: "Treuils renforcés", text: "Les bennes suspendues des galeries roulent plus vite et emportent plus de minerai à chaque voyage jusqu'au convoi." },
-    brigade: { where: "worker", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine et vient piocher près de vous : la brigade remplit votre sac à dos, même quand vous ne piochez pas." },
+    zcap: { where: 1, title: "Wagonnets agrandis", text: "Des planches rehaussent les wagonnets des galeries : vous pouvez y vider un plus gros sac d'un seul coup." },
+    brigade: { where: "worker", title: "Brigade de choc", text: "Un ouvrier de choc descend en draisine. Il s'installe dans une galerie, y pioche sans arrêt et remplit son wagonnet, que la benne emporte au convoi." },
 };
 
 const DUR = 3.2;                       // durée de la présentation (secondes)

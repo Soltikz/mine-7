@@ -44,7 +44,7 @@ export interface State {
     roubles: number; currentOre: number; cartCapacity: number; oreValue: number; clickPower: number;
     autoMineRate: number; cartSpeed: number;
     /** Secondes entre deux coups automatiques du marteau-piqueur (0 = pas acheté). */
-    autoClick: number; autoLeverUnlocked: boolean; walkSpeed: number; packRate: number;
+    autoClick: number; autoLeverUnlocked: boolean; walkSpeed: number; brigadeRate: number;
     /** Temps de jeu écoulé (secondes) : remplace les jours. */
     playTime: number;
     pack: number; packCap: number; extractorOre: number; extractorCap: number;
@@ -86,14 +86,14 @@ export interface State {
 
 const KEY = "mine7.spec.v3";       // v3 : plus de jours, Plans et réseau (les anciennes sauvegardes repartent de zéro)
 const fresh = (): State => ({
-    roubles: 0, currentOre: 0, cartCapacity: 10, oreValue: 2, clickPower: 1, autoMineRate: 0, autoClick: 0, cartSpeed: 1, autoLeverUnlocked: false, walkSpeed: 1, packRate: 0,
+    roubles: 0, currentOre: 0, cartCapacity: 10, oreValue: 2, clickPower: 1, autoMineRate: 0, autoClick: 0, cartSpeed: 1, autoLeverUnlocked: false, walkSpeed: 1, brigadeRate: 0,
     playTime: 0, pack: 0, packCap: 15, extractorOre: 0, extractorCap: 40, packMix: emptyMix(), convoyMix: emptyMix(),
     familyMorale: 70, familyHealth: 70, stateSuspicion: 10,
     totalDelivered: 0,
     plan: { n: 0, goal: 0, done: 0, left: 0, dur: 0 }, plansOk: 0, plansFailed: 0,
     net: { status: "none", done: 0, mission: null, prog: 0, refused: 0, nextLetter: 300 },
     secretNote: false, hideoutOpen: false, hidFugitive: false, hidOre: 0, hidDynamite: 0, skim: 0, warned: [],
-    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0, xz1: 0, xz2: 0, xz3: 0, xz4: 0, lines: 0 },
+    lv: { pick: 0, auto: 0, sack: 0, drill: 0, bin: 0, planks: 0, loco: 0, relay: 0, sort: 0, boots: 0, rich: 0, drill2: 0, brigade: 0, signal: 0, xz1: 0, xz2: 0, xz3: 0, xz4: 0, lines: 0, zcap: 0 },
     cartBusy: false, riding: false, ending: null, usedLetters: [],
     dynamite: 0, dynSent: 0, zones: [],
     introSeen: false,
@@ -150,7 +150,7 @@ export function recompute(): void {
     state.autoClick = autoInterval(l.auto);
     state.autoMineRate = 0.5 * l.drill + (l.drill > 0 ? 0.75 * l.drill2 : 0);
     state.walkSpeed = 1 + 0.12 * l.boots;
-    state.packRate = 0.35 * l.brigade;
+    state.brigadeRate = 0.35 * l.brigade;      // minerais par seconde, toute la brigade ensemble (scene/Brigade.ts)
     state.packCap = 15 + 5 * l.sack;
     // capacité du convoi : 10 minerais par wagon, 1 wagon de base + 1 par achat
     // + 4 minerais par wagon et par niveau de rehausses en planches
@@ -329,20 +329,12 @@ function checkEndings(): void {
 }
 export const checkEndingsNow = checkEndings;
 
-let brigadeAcc = 0;            // minerai en cours d'extraction par la brigade (moins d'une unité)
 let autoT = 0;                 // attente avant le départ automatique du convoi plein
 export function tick(dt: number): void {
     if (state.ending) return;
     state.playTime += dt;
     // l'extracteur automatique remplit sa trémie
     if (state.lv.drill > 0 && state.machineBroken === 0) state.extractorOre = Math.min(state.extractorCap, state.extractorOre + state.autoMineRate * dt);
-    // brigade de choc : des ouvriers remplissent le sac du contremaître
-    if (state.packRate > 0) {
-        // on n'ajoute au sac que des minerais entiers (sinon un coup de pioche affichait « +11,0652… »)
-        brigadeAcc = Math.min(5, brigadeAcc + state.packRate * dt);
-        const add = Math.min(Math.floor(state.packCap - state.pack), Math.floor(brigadeAcc));
-        if (add > 0) { brigadeAcc -= add; state.pack += add; state.packMix.iron += add; }
-    }
     // aiguilleur (achat « signal ») : convoi plein et à quai, il part tout seul après une seconde et demie
     if (state.lv.signal > 0 && !state.cartBusy && !state.riding && state.wagonDerailed === 0 && state.currentOre >= state.cartCapacity - 0.01) {
         autoT += dt;

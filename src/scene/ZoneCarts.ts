@@ -1,6 +1,6 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
 import { glow, scene } from "./MineScene.ts";
-import { box, cyl, darkIronMat, ironMat, oreMat, mat, woodDarkMat } from "./EnvironmentBuilder.ts";
+import { box, cyl, darkIronMat, ironMat, oreMat, mat, woodDarkMat, woodMat } from "./EnvironmentBuilder.ts";
 import { floorHeight, rockLump } from "./Cave.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
 import { addMix, emptyMix, state, takeMix, type Mix } from "../core/GameState.ts";
@@ -11,16 +11,17 @@ import { bus } from "../core/EventBus.ts";
    Une benne suspendue à un rail sous le plafond vient prendre son minerai et l'emporte jusqu'au quai,
    où elle le verse dans le convoi (voir scene/OreLines.ts) : on voit tout le trajet du minerai. */
 
-export const ZCART_CAP = 25;                // contenance d'un wagonnet de galerie
-/** L'extracteur de galerie s'arrête à 60 % : il reste toujours de la place pour que le joueur vide son sac. */
-const RIG_STOP = ZCART_CAP * 0.6;
+/** Contenance d'un wagonnet de galerie : 25, et 10 de plus par niveau de l'achat « wagonnets agrandis ». */
+export const zcartCap = (): number => 25 + 10 * state.lv.zcap;
+/** L'extracteur et l'ouvrier de la galerie s'arrêtent à 60 % : il reste toujours de la place pour que le joueur vide son sac. */
+const rigStop = (): number => zcartCap() * 0.6;
 const uraniumMat = mat("zcartUranium", "#7dff6a", {});
 const rigRed = mat("zrigRed", "#a8231a", { spec: 0.1 });
 const rigBrass = mat("zrigBrass", "#b08a36", { spec: 0.6 });
 /** Niveau de l'extracteur de la galerie « zone » (0 = pas acheté). */
 const rigLevel = (zone: number): number => state.lv[`xz${zone}` as "xz1"] ?? 0;
 
-interface ZCart { zone: number; root: TransformNode; lumps: Mesh[]; ore: number; mix: Mix; pos: Vector3; shake: number; dropT?: number; rig: TransformNode; wheel: Mesh; drop: Mesh; led: Mesh }
+interface ZCart { zone: number; root: TransformNode; lumps: Mesh[]; ore: number; mix: Mix; pos: Vector3; shake: number; dropT?: number; rig: TransformNode; wheel: Mesh; drop: Mesh; led: Mesh; rise: TransformNode }
 export const zcarts: ZCart[] = [];
 
 /** Peinture de l'écriteau (la même pour toutes les galeries). */
@@ -72,6 +73,14 @@ function build(zone: number): void {
         l.isPickable = false;
         lumps.push(l);
     }
+    // rehausses en planches (achat « wagonnets agrandis ») : plus hautes à chaque niveau, cachées avant le premier
+    const rise = new TransformNode("zcartRise", scene);
+    rise.parent = root; rise.position.y = 0.96;
+    for (const s of [-1, 1]) {
+        box("zcartPlank", 1.36, 1, 0.05, woodMat, 0, 0.5, s * 0.45, rise);
+        box("zcartPlank", 0.05, 1, 0.9, woodMat, s * 0.65, 0.5, 0, rise);
+    }
+    rise.setEnabled(false);
     // tout le wagonnet est cliquable, sauf le minerai qu'il contient
     for (const m of root.getChildMeshes()) if (!lumps.includes(m as Mesh)) m.metadata = { act: "zcart", id: zone };
     // l'extracteur de galerie (achat « xz1 » à « xz4 ») : un portique au-dessus du wagonnet, un moteur, un volant qui tourne
@@ -92,7 +101,7 @@ function build(zone: number): void {
     drop.material = zone >= 3 ? uraniumMat : oreMat; drop.parent = rig; drop.position.set(0.25, 1.3, 0);
     for (const m of rig.getChildMeshes()) { m.isPickable = true; m.metadata = { act: "zcart", id: zone }; }
     rig.setEnabled(false);
-    zcarts.push({ zone, root, lumps, ore: 0, mix: emptyMix(), pos: new Vector3(x, root.position.y, z), shake: 0, rig, wheel, drop, led });
+    zcarts.push({ zone, root, lumps, ore: 0, mix: emptyMix(), pos: new Vector3(x, root.position.y, z), shake: 0, rig, wheel, drop, led, rise });
 }
 for (const Z of ZONES) if (Z.plug) build(Z.id);
 
@@ -105,11 +114,18 @@ export const zcartPos = (zone: number): Vector3 => get(zone)!.pos;
 export function fillZcart(zone: number): number {
     const c = get(zone);
     if (!c) return 0;
-    const n = Math.min(Math.floor(state.pack), ZCART_CAP - Math.floor(c.ore));
+    const n = Math.min(Math.floor(state.pack), zcartCap() - Math.floor(c.ore));
     if (n <= 0) return 0;
     addMix(c.mix, takeMix(state.packMix, state.pack, n));
     state.pack -= n; c.ore += n; c.shake = 1;
     return n;
+}
+/** L'ouvrier de la galerie verse n minerais dans son wagonnet, tant qu'il reste de la place pour le joueur. */
+export function workZcart(zone: number, n: number): void {
+    const c = get(zone);
+    if (!c) return;
+    const add = Math.max(0, Math.min(rigStop() - c.ore, n));
+    c.ore += add; c.mix[zone >= 3 ? "uran" : "iron"] += add;
 }
 /** Minerai dans le wagonnet de la galerie « zone ». */
 export const zcartOre = (zone: number): number => get(zone)?.ore ?? 0;
@@ -124,7 +140,7 @@ export function takeFromZcart(zone: number, n: number): Mix {
     return out;
 }
 /** Raison d'un refus, pour le message : sac vide ou wagonnet plein. */
-export const zcartFull = (zone: number): boolean => (get(zone)?.ore ?? 0) >= ZCART_CAP - 0.5;
+export const zcartFull = (zone: number): boolean => (get(zone)?.ore ?? 0) >= zcartCap() - 0.5;
 
 /** Appelé à chaque image : les extracteurs de galerie remplissent les wagonnets, qui se secouent quand on les remplit. */
 export function updateZoneCarts(dt: number): void {
@@ -135,7 +151,7 @@ export function updateZoneCarts(dt: number): void {
         const lv = rigLevel(c.zone);
         c.rig.setEnabled(lv > 0);
         if (lv > 0) {
-            const add = Math.max(0, Math.min(RIG_STOP - c.ore, 0.4 * lv * dt));
+            const add = Math.max(0, Math.min(rigStop() - c.ore, 0.4 * lv * dt));
             const working = add > 0 && !state.ending;
             if (working) { c.ore += add; c.mix[c.zone >= 3 ? "uran" : "iron"] += add; }
             // le volant tourne, un caillou tombe de la goulotte ; voyant vert en marche, orange quand il attend la benne
@@ -145,8 +161,13 @@ export function updateZoneCarts(dt: number): void {
             c.drop.position.y = 1.3 - c.dropT * 0.45;
             (c.led.material as StandardMaterial).emissiveColor.set(working ? 0.1 : 1, working ? 1 : 0.6, working ? 0.3 : 0.1);
         }
+        // rehausses : 11 cm au premier niveau, 32 cm au dernier ; le tas de minerai monte avec elles
+        const up = state.lv.zcap > 0 ? 0.08 + 0.03 * state.lv.zcap : 0;
+        c.rise.setEnabled(up > 0);
+        if (up > 0) c.rise.scaling.y = up;
+        c.lumps.forEach((l, i) => { l.position.y = 0.95 + Math.floor(i / 4) * 0.1 + up * 0.8; });
         // tas de minerai visible selon le remplissage
-        c.lumps.forEach((l, i) => l.setEnabled(c.ore > (i / c.lumps.length) * ZCART_CAP));
+        c.lumps.forEach((l, i) => l.setEnabled(c.ore > (i / c.lumps.length) * zcartCap()));
         if (c.shake > 0) { c.shake = Math.max(0, c.shake - dt * 4); c.root.rotation.z = Math.sin(c.shake * 30) * 0.04 * c.shake; }
     }
 }

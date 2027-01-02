@@ -21,7 +21,7 @@ function expectedRate(): number {
     // à la pioche : un coup toutes les 1,15 s environ, et à peu près la moitié du temps passée à marcher
     const manual = (state.clickPower / 1.15) * 0.5;
     // machines : extracteur et brigade de choc
-    const machines = state.autoMineRate + state.packRate;
+    const machines = state.autoMineRate + state.brigadeRate;
     // le convoi limite tout : un aller-retour dure environ 14 s (moins avec le locotracteur), plus le chargement
     const convoy = state.cartCapacity / (14 / state.cartSpeed + 6);
     return Math.min(manual + machines, convoy);
