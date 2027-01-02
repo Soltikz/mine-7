@@ -67,6 +67,9 @@ function person(name: string, spec: Spec): Person {
             m.material = done.get(src)!;
             // sous la casquette d'officier, les cheveux sont cachés (ils dépassaient de 7 cm au-dessus de la calotte)
             if (spec.hat === "kgb" && src.name.endsWith("Hair")) m.isVisible = false;
+            // le modèle du mineur porte déjà un casque, et la chevelure de Nadia dépasse du fichu : on les cache sous la coiffe
+            if (spec.hat === "cap" && m.name.includes("_Head") && src.name.endsWith("Worker_Yellow")) m.isVisible = false;
+            if (spec.hat === "scarf" && src.name.endsWith("Hair_Blond")) m.isVisible = false;
         }
         // mise à la taille voulue
         if (!natural.has(spec.url)) {
@@ -110,9 +113,17 @@ function addHat(name: string, spec: Spec, head: TransformNode): void {
     };
     const hat = new TransformNode(name + "Hat", scene);
     if (spec.hat === "scarf") {
-        const sc = MeshBuilder.CreateSphere(name + "Scarf", { diameter: 0.3 * s, segments: 12, slice: 0.55 }, scene);
-        sc.material = col(spec.hatColor ?? "#8a2a22"); sc.parent = hat; sc.position.y = 0.05 * s;
-        sc.scaling.set(1.05, 1, 1.12);
+        /* fichu : une demi-sphère basculée en arrière (le bord passe au-dessus du front et descend sur la nuque),
+           une mèche de cheveux juste dessous, et le nœud derrière la tête */
+        const dome = (part: string, d: number, tilt: number, hex: string) => {
+            const m = MeshBuilder.CreateSphere(name + part, { diameter: d * s, segments: 14, slice: 0.5 }, scene);
+            m.material = col(hex); m.material.backFaceCulling = false;
+            m.parent = hat; m.position.set(0, 0.08 * s, 0.015 * s); m.rotation.x = -tilt; m.scaling.z = 1.08;
+        };
+        dome("Scarf", 0.28, 0.72, spec.hatColor ?? "#8a2a22");
+        dome("ScarfHair", 0.265, 0.56, "#8a6a3c");
+        const knot = MeshBuilder.CreateCylinder(name + "ScarfKnot", { diameterTop: 0.03 * s, diameterBottom: 0.1 * s, height: 0.13 * s, tessellation: 8 }, scene);
+        knot.material = col(spec.hatColor ?? "#8a2a22"); knot.parent = hat; knot.position.set(0, -0.05 * s, -0.115 * s); knot.scaling.z = 0.4; knot.rotation.x = 0.2;
     } else if (spec.hat === "kgb") {
         /* casquette d'officier (« furajka ») : bandeau cramoisi, calotte large et plate avec un liseré rouge,
            visière noire vernie inclinée vers le bas, jugulaire noire et cocarde (étoile rouge sur un rond doré) */
@@ -134,10 +145,15 @@ function addHat(name: string, spec: Spec, head: TransformNode): void {
         const star = MeshBuilder.CreateCylinder(name + "Star", { diameter: 0.03 * s, height: 0.01 * s, tessellation: 5 }, scene);
         star.material = col("#b0201a", 1); star.parent = hat; star.position.set(0, 0.125 * s, 0.157 * s); star.rotation.set(Math.PI / 2, 0, Math.PI / 2);
     } else {
-        const top = MeshBuilder.CreateCylinder(name + "CapTop", { diameterTop: 0.36 * s, diameterBottom: 0.3 * s, height: 0.1 * s, tessellation: 14 }, scene);
-        top.material = col(spec.hatColor ?? "#2a2622"); top.parent = hat; top.position.y = 0.17 * s;
-        const visor = MeshBuilder.CreateBox(name + "Visor", { width: 0.22 * s, height: 0.02 * s, depth: 0.12 * s }, scene);
-        visor.material = col("#141210"); visor.parent = hat; visor.position.set(0, 0.1 * s, 0.17 * s);
+        /* casquette d'ouvrier (« kepka ») : bandeau au-dessus des sourcils, calotte ronde aplatie, courte visière.
+           (hauteurs mesurées depuis l'os de la tête : haut des yeux à 12 cm, sommet des cheveux à 24 cm) */
+        const cloth = col(spec.hatColor ?? "#2a2622");
+        const band = MeshBuilder.CreateCylinder(name + "CapBand", { diameter: 0.225 * s, height: 0.045 * s, tessellation: 20 }, scene);
+        band.material = cloth; band.parent = hat; band.position.set(0, 0.17 * s, 0.018 * s); band.scaling.z = 1.12;
+        const top = MeshBuilder.CreateSphere(name + "CapTop", { diameter: 0.29 * s, segments: 12 }, scene);
+        top.material = cloth; top.parent = hat; top.position.set(0, 0.215 * s, 0.018 * s); top.scaling.set(1, 0.42, 1.08); top.rotation.x = 0.08;
+        const visor = MeshBuilder.CreateCylinder(name + "Visor", { diameter: 0.2 * s, height: 0.012 * s, tessellation: 20, arc: 0.5 }, scene);
+        visor.material = col("#141210"); visor.parent = hat; visor.position.set(0, 0.163 * s, 0.11 * s); visor.rotation.set(0.15, Math.PI, 0);
     }
     for (const m of hat.getChildMeshes()) m.isPickable = false;
     hat.position.copyFrom(hp);
