@@ -3,6 +3,7 @@ import { MINE, RAIL_Z } from "../scene/Layout.ts";
 import { canBlast, zoneOpen, ZONES, type Rect } from "../scene/Zones.ts";
 import { charPos, charYaw } from "../scene/Character.ts";
 import { EXTR_X, X_LOAD } from "../scene/EnvironmentBuilder.ts";
+import { STOVE } from "../scene/StoryProps.ts";
 import { ROUTES } from "../scene/OreLines.ts";
 
 /* Carte de la mine (touche M) : dessinée au canvas comme un vieux plan de géomètre des années 50.
@@ -11,7 +12,7 @@ import { ROUTES } from "../scene/OreLines.ts";
    - une galerie encore fermée par un éboulis est grisée, hachurée serré et marquée d'un tampon rouge « FERMÉE » ;
    - la voie du convoi est dessinée avec ses traverses, les rails des bennes suspendues en pointillés rouges ;
    - chaque éboulis qu'on peut faire sauter porte une caisse de dynamite rouge qui clignote (grise avec un cadenas sinon) ;
-   - repères (bureau, convoi, extracteur) et le mineur : flèche rouge qui montre où il regarde, avec un cercle qui pulse ;
+   - repères (bureau, poêle, convoi, extracteur) et le mineur : flèche rouge qui montre où il regarde, avec un cercle qui pulse ;
    - à droite : rose des vents, légende des symboles, échelle et cartouche du plan (en russe, comme un vrai document).
    Le fond (papier, roche, galeries) ne change que quand une galerie s'ouvre : il est dessiné une fois dans un canvas
    caché, puis recopié à chaque image ; seuls les éléments qui bougent sont redessinés.
@@ -291,6 +292,9 @@ function draw(now: number): void {
     ctx.drawImage(bg, 0, 0);
     // repères
     mark(0.6, -2.7, RED, "Bureau (registre)");
+    // poêle : il clignote quand on a une lettre secrète à brûler
+    if (state.secretNote) { ctx.fillStyle = `rgba(255,130,30,${0.35 + 0.25 * Math.sin(t * 6)})`; ctx.beginPath(); ctx.arc(px(STOVE.x), pz(STOVE.z), 18, 0, Math.PI * 2); ctx.fill(); }
+    mark(STOVE.x, STOVE.z, "#ff8a30", state.secretNote ? "Poêle : brûlez la lettre" : "Poêle", -16);
     mark(X_LOAD - 2, RAIL_Z, "#e0b020", "Convoi à quai", -16);
     mark(EXTR_X, RAIL_Z, "#5a7a50", "Extracteur");
     // éboulis : où poser la dynamite

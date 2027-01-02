@@ -6,10 +6,12 @@ import { charPos } from "../scene/Character.ts";
 import { cartX } from "../scene/CartController.ts";
 import { EXTR_X, RAIL_Z } from "../scene/EnvironmentBuilder.ts";
 import { UPGRADES, type UpgradeId } from "../gameplay/Upgrades.ts";
+import { inspectionHold } from "../gameplay/Inspection.ts";
 import { bookOpen, closeBook, openBook } from "./UpgradeModal.ts";
 import { freeRadius } from "../scene/FollowCamera.ts";
 import { tramView } from "../scene/Tram.ts";
 import { zcartPos } from "../scene/ZoneCarts.ts";
+import { bucketView } from "../scene/OreLines.ts";
 import { lastWorkerPos } from "../scene/Brigade.ts";
 import { notice } from "./Notice.ts";
 
@@ -19,7 +21,7 @@ import { notice } from "./Notice.ts";
    tout seul à la même page : on peut enchaîner les achats sans perdre de temps.
    Pendant la présentation, la partie est en pause (main.ts n'appelle que updateShowcase et le décor). */
 
-type Where = "worker" | "miner" | "cart" | "extractor" | "tram" | 1 | 2 | 3 | 4;   // (un nombre : le wagonnet de cette galerie)
+type Where = "trip" | "worker" | "miner" | "cart" | "extractor" | "tram" | 1 | 2 | 3 | 4;   // (un nombre : le wagonnet de cette galerie)
 /** Pour chaque achat : ce que la caméra montre, et l'explication. */
 const SHOW: Record<UpgradeId, { where: Where; title: string; text: string }> = {
     pick: { where: "miner", title: "Pioche en acier trempé", text: "Chaque coup de pioche rapporte un minerai de plus." },
@@ -92,6 +94,7 @@ export const showcaseArrival = (): boolean => t >= 0 && shown === "worker";
 /** Point regardé pour chaque cas (le mineur, le convoi à quai, l'extracteur au fond). */
 function where(w: Where): Vector3 {
     if (typeof w === "number") { const p = zcartPos(w); return new Vector3(p.x, p.y + 1.35, p.z); }   // (à mi-hauteur de la machine)
+    if (w === "trip") return bucketView(tripZone).pos.add(new Vector3(0, -0.6, 0));
     if (w === "worker") { const p = lastWorkerPos(); return new Vector3(Math.min(1.6, p.x), 1.3, p.z); }   // (pas au-delà de la porte)
     if (w === "extractor") return new Vector3(EXTR_X, 1.3, RAIL_Z);
     if (w === "tram") return tramView();
@@ -99,6 +102,26 @@ function where(w: Where): Vector3 {
     const p = charPos();
     return new Vector3(p.x, p.y + 1.1, p.z);
 }
+
+/* Premier voyage d'une benne suspendue : la caméra la suit, du wagonnet de la galerie jusqu'au convoi, une seule fois
+   dans la partie. On voit ainsi où part le minerai versé dans ce petit wagonnet, qui avait l'air abandonné. */
+let tripZone = 1;
+const TRIP_MAX = 12;                   // au plus 12 s, même si la benne doit attendre
+/** On suit une benne (main.ts fait alors avancer les bennes). */
+export const showcaseTrip = (): boolean => t >= 0 && shown === "trip";
+bus.on("BUCKET_GO", (z) => {
+    // pas au milieu d'autre chose : ce sera pour le prochain voyage
+    if (state.ending || t >= 0 || state.riding || inspectionHold() || state.warned.includes("firstBucket")) return;
+    state.warned.push("firstBucket");
+    tripZone = z as number; shown = "trip"; dur = TRIP_MAX; backToBook = false;
+    saved = { a: camera.alpha, b: camera.beta, r: camera.radius, tgt: camera.target.clone() };
+    target = where("trip");
+    center = trail(bucketView(tripZone).ry);
+    t = 0; curR = -1;
+    notice("Votre minerai part au convoi", "La benne vide le wagonnet de la galerie et verse tout dans le convoi à quai. Pas besoin de le porter vous-même.", "info", 6, true);
+});
+/** Angle de caméra pour se placer derrière un objet qui avance dans la direction ry. */
+const trail = (ry: number): number => Math.atan2(-Math.cos(ry), -Math.sin(ry)) + 0.5;   // (un peu sur le côté : le rail cacherait la benne)
 
 bus.on("UPGRADED", (id) => {
     if (state.ending) return;
@@ -121,6 +144,7 @@ bus.on("UPGRADED", (id) => {
 export function updateShowcase(dt: number): void {
     if (t < 0) return;
     t += dt;
+    if (shown === "trip") { followBucket(dt); if (t >= dur) finish(); return; }
     const k = Math.min(1, t / dur);
     // l'ouvrier bouge : la caméra le suit en douceur
     if (shown === "worker") target = Vector3.Lerp(target, where("worker"), Math.min(1, dt * 3));
@@ -131,14 +155,30 @@ export function updateShowcase(dt: number): void {
     // on rapproche tout de suite si un mur gêne, mais on ne recule que doucement
     curR = curR < 0 || r < curR ? r : curR + (r - curR) * Math.min(1, dt * 3);
     camera.alpha = ang; camera.beta = BETA; camera.radius = curR;
-    if (t >= dur) {
-        t = -1;
-        if (saved) {
-            camera.target.copyFrom(saved.tgt);
-            camera.alpha = saved.a; camera.beta = saved.b; camera.radius = saved.r;
-            saved = null;
-        }
-        if (backToBook && !state.ending) { backToBook = false; openBook(); }
+    if (t >= dur) finish();
+}
+/** Suit la benne par derrière ; une seconde après qu'elle a tout versé, on rend la main. */
+function followBucket(dt: number): void {
+    const b = bucketView(tripZone);
+    target = Vector3.Lerp(target, where("trip"), Math.min(1, dt * 6));
+    let d = trail(b.ry) - center;                      // on tourne par le plus court chemin dans les virages
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    center += d * Math.min(1, dt * 2.5);
+    const r = Math.min(4.2, freeRadius(target.x, target.y, target.z, center, 1.48, 4.2));
+    curR = curR < 0 ? r : curR + (r - curR) * Math.min(1, dt * 5);
+    camera.target.copyFrom(target);
+    camera.alpha = center; camera.beta = 1.48; camera.radius = curR;      // (presque à l'horizontale, sous le rail)
+    if (b.done && dur > t + 1) dur = t + 1;
+}
+/** Fin de la présentation : la caméra du jeu reprend sa place, et le registre se rouvre si on en venait. */
+function finish(): void {
+    t = -1;
+    if (saved) {
+        camera.target.copyFrom(saved.tgt);
+        camera.alpha = saved.a; camera.beta = saved.b; camera.radius = saved.r;
+        saved = null;
     }
+    if (backToBook && !state.ending) { backToBook = false; openBook(); }
 }
 bus.on("RESET", () => { t = -1; saved = null; });

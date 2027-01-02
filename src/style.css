@@ -198,6 +198,17 @@ body.intro #hud, body.intro #tuto { opacity: 0; }
   padding: 10px 16px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.7); transition: opacity .35s, transform .35s; }
 #notice.in { opacity: 1; transform: translateX(0); }
 #notice[hidden] { display: none; }
+/* flèches de guidage (poêle, dynamite) : au-dessus de l'objet, ou au bord de l'écran */
+.guide { position: fixed; z-index: 3; width: 0; height: 0; pointer-events: none; transition: opacity .6s; }
+.guide[hidden] { display: none; }
+.guide svg { position: absolute; left: -22px; top: -22px; padding: 9px; border-radius: 50%; background: rgba(20,12,8,.88); border: 2px solid #e0382a; box-sizing: content-box; width: 22px; height: 22px; margin: 1px; }
+.guide.fire svg { border-color: #ff9a3c; }
+.guide i { position: absolute; left: -9px; top: -9px; width: 0; height: 0; border: 9px solid transparent; border-left: 13px solid #e0382a; border-right: 0; margin-left: 2px; transform-origin: 7px 9px; }
+.guide.fire i { border-left-color: #ff9a3c; }
+.guide b, .guide span { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; color: #f2e6c8; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.guide b { top: -46px; font: 15px Impact, sans-serif; letter-spacing: .5px; }
+.guide span { top: 40px; font: 13px Georgia, serif; }
+.guide.calm { opacity: .5; } .guide.calm b { display: none; }
 /* bandeau d'inspection, en haut au centre : on ne peut pas bouger, et voilà pour combien de temps */
 #inspection { position: fixed; top: 150px; left: 50%; width: max-content; transform: translateX(-50%); z-index: 6; pointer-events: none; text-align: center;
   padding: 10px 24px 12px; background: rgba(20,12,8,.9); border-top: 4px solid var(--red); max-width: 80vw; }

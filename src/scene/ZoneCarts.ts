@@ -1,6 +1,6 @@
-import { Color3, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
-import { scene } from "./MineScene.ts";
-import { box, cyl, darkIronMat, ironMat, oreMat, mat } from "./EnvironmentBuilder.ts";
+import { Color3, DynamicTexture, Mesh, MeshBuilder, StandardMaterial, TransformNode, Vector3 } from "@babylonjs/core";
+import { glow, scene } from "./MineScene.ts";
+import { box, cyl, darkIronMat, ironMat, oreMat, mat, woodDarkMat } from "./EnvironmentBuilder.ts";
 import { floorHeight, rockLump } from "./Cave.ts";
 import { ZONES, zoneOpen } from "./Zones.ts";
 import { addMix, emptyMix, state, takeMix, type Mix } from "../core/GameState.ts";
@@ -23,6 +23,22 @@ const rigLevel = (zone: number): number => state.lv[`xz${zone}` as "xz1"] ?? 0;
 interface ZCart { zone: number; root: TransformNode; lumps: Mesh[]; ore: number; mix: Mix; pos: Vector3; shake: number; dropT?: number; rig: TransformNode; wheel: Mesh; drop: Mesh; led: Mesh }
 export const zcarts: ZCart[] = [];
 
+/** Peinture de l'écriteau (la même pour toutes les galeries). */
+let signM: StandardMaterial | null = null;
+function signMat(): StandardMaterial {
+    if (signM) return signM;
+    const tex = new DynamicTexture("zcartSign", { width: 368, height: 176 }, scene, true);
+    const c = tex.getContext() as CanvasRenderingContext2D;
+    c.fillStyle = "#e6d9b4"; c.fillRect(0, 0, 368, 176);
+    c.strokeStyle = "#a8231a"; c.lineWidth = 10; c.strokeRect(5, 5, 358, 166);
+    c.textAlign = "center"; c.fillStyle = "#a8231a"; c.font = "bold 44px Impact, 'Arial Black', sans-serif"; c.fillText("▲ VERS LE CONVOI", 184, 72);   // (▲ : par la benne, au-dessus)
+    c.fillStyle = "#1a1714"; c.font = "bold 27px Arial, sans-serif"; c.fillText("Videz votre sac ici :", 184, 118); c.fillText("la benne l'emporte", 184, 149);
+    tex.update();
+    signM = new StandardMaterial("zcartSignMat", scene);
+    signM.emissiveTexture = tex; signM.diffuseColor = signM.specularColor = Color3.Black();
+    signM.emissiveColor = new Color3(0.32, 0.32, 0.32); signM.disableLighting = true;      // (comme les panneaux de dynamite : lisible sans éblouir)
+    return signM;
+}
 /** Construit le wagonnet de la galerie « zone » : caisse en fer sur 4 roues, tas de minerai dedans. */
 function build(zone: number): void {
     const p = ZONES[zone].plug!;
@@ -40,6 +56,13 @@ function build(zone: number): void {
     }
     // petit bout de rail sous les roues : on comprend qu'il roule
     for (const rz of [-0.47, 0.47]) box("zcartRail", 2.4, 0.05, 0.06, darkIronMat, 0, 0.03, rz, root);
+    // écriteau planté à côté, tourné vers l'entrée : le minerai versé ici part au convoi
+    const sx = p.axis === "x" ? 1.55 : -1.55;
+    box("zcartPost", 0.08, 1.75, 0.08, woodDarkMat, sx, 0.87, 0, root);
+    box("zcartBoard", 0.98, 0.5, 0.05, woodDarkMat, sx, 1.55, 0.05, root);
+    const sign = MeshBuilder.CreatePlane("zcartSign", { width: 0.92, height: 0.44 }, scene);
+    sign.material = signMat(); sign.parent = root; sign.position.set(sx, 1.55, 0.08); sign.rotation.y = Math.PI;
+    glow.addExcludedMesh(sign);
     const lumps: Mesh[] = [];
     for (let i = 0; i < 8; i++) {
         const l = rockLump(0.18, 2, 1300 + zone * 10 + i, 0.75);
@@ -129,5 +152,4 @@ export function updateZoneCarts(dt: number): void {
 }
 bus.on("RESET", () => { for (const c of zcarts) { c.ore = 0; c.mix = emptyMix(); } });
 // première galerie ouverte : on explique son wagonnet (une seule fois, une fois la poussière retombée)
-bus.on("ZONE_OPENED", () => state.zones.length === 1 && setTimeout(() => bus.emit("NOTICE", { t: "Wagonnet de galerie",
-    s: "Un wagonnet attend à l'entrée de la nouvelle galerie : videz-y votre sac (clic ou E). Une benne suspendue emporte son minerai et le verse dans le convoi à quai.", kind: "info" }), 6000));
+bus.on("ZONE_OPENED", () => state.zones.length === 1 && setTimeout(() => bus.emit("NOTICE", { t: "Videz votre sac dans le petit wagonnet : une benne l'emporte au convoi", kind: "tip" }), 6000));

@@ -29,8 +29,9 @@ import { updateCamera } from "./scene/FollowCamera.ts";
 import { acting, alight, atAttention, charPos, nearestNode, setPackFill, goAct, setActHandler, updateCharacter, type ActKind } from "./scene/Character.ts";
 import { paused, setPause } from "./ui/Pause.ts";
 import { notice } from "./ui/Notice.ts";
+import { hideGuide, updateGuide } from "./ui/Guide.ts";
 import { updateInspectionView } from "./ui/InspectionView.ts";
-import { showcaseActive, showcaseArrival, updateShowcase } from "./ui/Showcase.ts";
+import { showcaseActive, showcaseArrival, showcaseTrip, updateShowcase } from "./ui/Showcase.ts";
 import { updateThoughts } from "./ui/Thoughts.ts";
 import { bus } from "./core/EventBus.ts";
 import { setPower, updateLights } from "./scene/LightingFX.ts";
@@ -302,6 +303,7 @@ let t = 0;
 let hudT = 0;
 function frame(dt: number): void {
     t += dt;
+    hideGuide();                                 // (les flèches ne se montrent que pendant la partie elle-même, plus bas)
     // pendant la cinématique, le jeu est en pause : seuls la caméra de l'intro et le décor animé tournent
     // updateCart(0) : le convoi est posé sur ses rails sans avancer (sinon il resterait à l'origine puis « sauterait » en place)
     if (introActive()) { updateIntro(dt); updateCart(0); updateModels(dt, t); setPower(1); updateLights(t, dt); return; }
@@ -317,6 +319,7 @@ function frame(dt: number): void {
     if (showcaseActive()) {
         updateShowcase(dt); updateExtractor(dt, t); updateTram(dt); updateZoneCarts(dt); updateModels(dt, t); updateLights(t, dt);
         if (showcaseArrival()) { updateBrigade(dt); updateCart(dt); } else updateCart(0);
+        if (showcaseTrip()) updateOreLines(dt);      // (premier voyage d'une benne : elle roule pendant qu'on la filme)
         updateHUD(); return;
     }
     holdMining(dt);
@@ -337,7 +340,7 @@ function frame(dt: number): void {
     updateTram(dt);
     updateModels(dt, t);
     setPackFill(state.pack / state.packCap);
-    if (!updateInspectionView(dt)) updateCamera(dt);      // (au garde-à-vous, la caméra filme l'inspecteur)
+    if (!updateInspectionView(dt)) { updateCamera(dt); updateGuide(dt); }      // (au garde-à-vous, la caméra filme l'inspecteur)
     updateLights(t, dt);
     updateTutorial(dt);
     // (registre ou lettre ouverts : on ne passe pas ici, le jeu est en pause, voir plus haut)

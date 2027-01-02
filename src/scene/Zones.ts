@@ -172,8 +172,11 @@ function dynamiteIcon(parent: TransformNode): TransformNode {
 }
 /* Colonne de lumière au-dessus de l'éboulis qu'on peut faire sauter : on la voit de loin dans la mine. */
 const beamMat = mat("blastBeam", "#ff5030", { emissive: new Color3(1, 0.3, 0.15) });
-beamMat.alpha = 0.18; beamMat.disableLighting = true;
+beamMat.alpha = 0.34; beamMat.disableLighting = true;
 beamMat.backFaceCulling = true;      // vue de l'intérieur (caméra dedans), la colonne devient invisible au lieu de tout teinter
+// le cœur de la colonne : plus fin et plus vif, pour qu'on la repère du bout de la galerie
+const coreMat = mat("blastCore", "#ffb060", { emissive: new Color3(1, 0.55, 0.2) });
+coreMat.alpha = 0.6; coreMat.disableLighting = true; coreMat.backFaceCulling = true;
 interface PlugObj { root: TransformNode; marks: Mesh[]; lit: boolean; fuse: number; charge: TransformNode | null; spark: Vector3; beam: Mesh;
     tex: DynamicTexture; shown: string; icon: TransformNode; iconY: number }
 const plugs = new Map<number, PlugObj>();
@@ -221,7 +224,9 @@ function buildPlug(z: ZoneDef): void {
     icon.setEnabled(false);
     const beam = MeshBuilder.CreateCylinder("blastBeam", { diameterTop: 1.4, diameterBottom: 0.8, height: 6, tessellation: 16 }, scene);
     beam.material = beamMat; beam.parent = root; beam.isPickable = false;
-    beam.position.set(p.x + toward[0] * 0.6, fl + 3, p.z + toward[1] * 0.6);   // au ras de l'éboulis, là où la caméra ne va pas
+    beam.position.set(p.x + toward[0] * 2.5, fl + 3, p.z + toward[1] * 2.5);   // juste devant les blocs (avant, ils la cachaient à moitié)
+    const core = MeshBuilder.CreateCylinder("blastCore", { diameterTop: 0.34, diameterBottom: 0.2, height: 6, tessellation: 10 }, scene);
+    core.material = coreMat; core.parent = beam; core.isPickable = false;
     beam.setEnabled(false);
     // pierres posées contre l'éboulis pour le rendre lisible
     const hit = MeshBuilder.CreateBox("plugHit", { width: p.axis === "x" ? span : 2.8, height: 4.2, depth: p.axis === "x" ? 2.8 : span }, scene);
@@ -333,7 +338,7 @@ export function updateZones(dt: number, t: number): void {
         po.beam.setEnabled(ready);
         po.icon.setEnabled(ready);
         if (ready) { po.icon.rotation.y = t * 1.5; po.icon.position.y = po.iconY + 0.08 * Math.sin(t * 2.5); }
-        if (ready) beamMat.alpha = 0.12 + 0.08 * Math.sin(t * 3);
+        if (ready) { beamMat.alpha = 0.32 + 0.1 * Math.sin(t * 3); coreMat.alpha = 0.55 + 0.2 * Math.sin(t * 3); }
         if (po.fuse >= 0) {
             po.fuse -= dt;
             sparkPs.emitter = po.spark.add(new Vector3(0, 0.75, 0));

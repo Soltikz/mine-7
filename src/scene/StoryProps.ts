@@ -154,7 +154,7 @@ function drawPoster(): void {
 }
 
 /* ---------- poêle ---------- */
-const STOVE = { x: -1.75, z: -2.95 };
+export const STOVE = { x: -1.75, z: -2.95 };
 export const stoveId = addPropSpot(STOVE.x, STOVE.z);
 const fireMat = mat("stoveFire", "#ff8a30", { emissive: new Color3(1, 0.45, 0.12) });
 fireMat.disableLighting = true;

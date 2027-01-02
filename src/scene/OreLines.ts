@@ -131,6 +131,12 @@ function at(L: Line, s: number): { p: Vector3; ry: number } {
     return { p: Vector3.Lerp(a, b, k), ry: Math.atan2(b.x - a.x, b.z - a.z) };
 }
 
+/** Benne de la galerie « zone », pour la caméra (ui/Showcase.ts) : sa place, son sens de marche, et si elle a fini de verser. */
+export function bucketView(zone: number): { pos: Vector3; ry: number; done: boolean } {
+    const L = lines.find(l => l.zone === zone)!;
+    const { p, ry } = at(L, L.s);
+    return { pos: p, ry, done: L.st === "BACK" || L.st === "FILL" };
+}
 /** Le convoi est à quai, à l'arrêt, et il lui reste de la place : les bennes peuvent y verser. */
 const convoyReady = (): boolean => cartState() === "IDLE_LOADING" && !state.cartBusy && state.currentOre < state.cartCapacity - 0.01;
 
@@ -144,10 +150,11 @@ export function updateOreLines(dt: number): void {
         switch (L.st) {
             case "FILL": {
                 // la benne attend au-dessus du wagonnet et se remplit ; elle part pleine, ou après 3 s s'il y a de quoi
-                L.wait += dt;
+                // (les 3 s comptent à partir du premier minerai : avant, une benne qui attendait à vide partait avec un seul)
+                L.wait = L.load > 0 ? L.wait + dt : 0;
                 const n = Math.min(bucketCap(L.zone) - L.load, zcartOre(L.zone), dt * 5);
                 if (n > 0) { addMix(L.mix, takeFromZcart(L.zone, n)); L.load += n; }
-                if (L.load >= bucketCap(L.zone) - 0.01 || (L.wait > 3 && L.load >= 1)) { L.st = "GO"; L.wait = 0; }
+                if (L.load >= bucketCap(L.zone) - 0.01 || (L.wait > 3 && L.load >= 1)) { L.st = "GO"; L.wait = 0; if (convoyReady()) bus.emit("BUCKET_GO", L.zone); }
                 break;
             }
             case "GO": {

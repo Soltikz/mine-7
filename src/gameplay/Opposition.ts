@@ -49,7 +49,7 @@ function accept(id: string): void {
     net.mission = id; net.prog = 0;
     state.secretNote = true;            // la lettre est dans votre poche : à brûler au poêle
     if (id === "fugitif") hideSomeone();
-    toast("La lettre est dans votre poche. Brûlez-la au poêle avant qu'on ne la trouve.");
+    toast("La lettre est dans votre poche. Brûlez-la au poêle, près du bureau (suivez la flamme).");
 }
 function refuse(): void {
     const net = state.net;
